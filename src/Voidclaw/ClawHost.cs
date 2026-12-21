@@ -95,7 +95,7 @@ namespace VoidMelee.Voidclaw
                     {
                         struck.Add(o.ViewID);
                         Shock(o, wielder, damage, point);
-                        if (UnityEngine.Random.value < Plugin.ChainChance.Value) Chain(wielder, point, damage * Plugin.ChainShare.Value, struck);
+                        if (UnityEngine.Random.value < Plugin.ChainChance.Value * (Relics.Has(Relic.ForkedLightning) ? 2f : 1f)) Chain(wielder, point, damage * Plugin.ChainShare.Value, struck);
                     }
                     break;
                 }
@@ -104,12 +104,14 @@ namespace VoidMelee.Voidclaw
                     (OrbitObject o, Vector3 point) = Nearest(Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach + 8f, 50f), (Vector3)a[2]);
                     if (o == null) return;
                     float slash = Plugin.SlashDamage[Index(a[1])].Value * sword, seconds = Plugin.ImpaleSeconds.Value;
+                    bool rod = Relics.Has(Relic.GroundingRod);
+                    if (rod) seconds *= 2f / 3f;
                     ClawNet.ToAll(ClawOp.StormEffect, (Vector3)a[2], new[] { point });
                     Shock(o, wielder, slash * 6f, point);
                     if (!Targets.Alive(o)) return;
                     Disable(o, seconds);
                     ClawNet.ToAll(ClawOp.Impaled, o.ViewID, seconds);
-                    if (Index(a[1]) == 2) impaled[o.ViewID] = new Impaled { Ship = o, Actor = actor, Damage = slash * Plugin.DischargeShare.Value, Until = Time.time + seconds, Next = Time.time + Wait() };
+                    if (rod || Index(a[1]) == 2) impaled[o.ViewID] = new Impaled { Ship = o, Actor = actor, Damage = slash * Plugin.DischargeShare.Value, Until = Time.time + seconds, Next = Time.time + Wait() };
                     break;
                 }
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
@@ -269,7 +271,8 @@ namespace VoidMelee.Voidclaw
         private void Chain(CrewMember wielder, Vector3 from, float damage, HashSet<int> struck)
         {
             var path = new List<Vector3> { from };
-            for (int jump = 0; jump < Plugin.ChainJumps.Value; jump++)
+            int jumps = Plugin.ChainJumps.Value + (Relics.Has(Relic.ForkedLightning) ? 2 : 0);
+            for (int jump = 0; jump < jumps; jump++)
             {
                 List<(OrbitObject, Vector3)> near = Near(wielder, from, struck);
                 if (near.Count == 0) break;
@@ -296,7 +299,7 @@ namespace VoidMelee.Voidclaw
             return found;
         }
 
-        private static float Wait() => Mathf.Max(0.25f, Plugin.DischargeInterval.Value);
+        private static float Wait() => Mathf.Max(0.25f, Plugin.DischargeInterval.Value * (Relics.Has(Relic.GroundingRod) ? 0.6f : 1f));
 
         /// <summary>A ship impaled by a Mk 3 keeps discharging, into itself and into the enemies closest to it.</summary>
         private void Crackle()
@@ -439,6 +442,9 @@ namespace VoidMelee.Voidclaw
                 unlocked.Clear();
                 if (fabricator == null) return;
             }
+            if (Plugin.StartUnlocked.Value)
+                for (int k = 1; k <= 3; k++)
+                    for (int m = 1; m <= 3; m++) known.Add(Items.Guid((Kind)k, m));
             // Things that are carried but not used yet count as found too
             foreach (CrewMember member in game.Players)
             {

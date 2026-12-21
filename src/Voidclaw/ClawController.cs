@@ -17,11 +17,12 @@ namespace VoidMelee.Voidclaw
         private bool backhand, tearing;
 
         internal override byte EquipAnimation => (byte)ClawMode.Equip;
+        internal override bool Moving => latchedId != 0;
 
         internal override void Tick(LocalPlayer player, Camera camera, Buttons buttons)
         {
             if (latchedId != 0 && !Targets.Alive(latched)) { TargetDied(player); return; }
-            aimed = latchedId == 0 ? Targets.MostAligned(player, camera.transform.position, camera.transform.forward, Plugin.WarpRange.Value, Plugin.WarpAngle.Value) : null;
+            aimed = latchedId == 0 ? Targets.MostAligned(player, camera.transform.position, camera.transform.forward, Plugin.WarpRange.Value * (Relics.Has(Relic.LeechHeart) ? 0.7f : 1f), Plugin.WarpAngle.Value) : null;
 
             if (buttons.Right)
             {
@@ -46,6 +47,7 @@ namespace VoidMelee.Voidclaw
             if (Time.time >= nextTick)
             {
                 nextTick = Time.time + TickLength;
+                if (Relics.Has(Relic.LeechHeart)) player.Heal(3f * TickLength, player);
                 ClawNet.ToHost(ClawOp.Tear, latchedId, Arsenal.Mark, held);
             }
         }
@@ -80,7 +82,7 @@ namespace VoidMelee.Voidclaw
             latchStart = Time.time;
             tearing = false;
             nextTick = Time.time + 0.45f;
-            nextWarp = Time.time + Plugin.WarpCooldown.Value;
+            nextWarp = Time.time + Plugin.WarpCooldown.Value * (Relics.Has(Relic.PhaseAnchor) ? 0.5f : 1f);
             Arsenal.Animate((byte)ClawMode.Warp);
             Relics.PayInBlood(player);
             ClawNet.ToHost(ClawOp.Latch, latchedId);
@@ -101,7 +103,8 @@ namespace VoidMelee.Voidclaw
             Release(player, ClawMode.Kill);
             ClawNet.ToHost(ClawOp.Blast, Arsenal.Mark, lastTargetPosition);
             if (Relics.Has(Relic.VoidPact)) return; // The pact keeps the kill for itself
-            Implants.Restore(player, Plugin.KillHealth.Value, Plugin.KillOxygen.Value);
+            float gain = Relics.Has(Relic.LeechHeart) ? 2f : 1f;
+            Implants.Restore(player, Plugin.KillHealth.Value * gain, Plugin.KillOxygen.Value * gain);
         }
 
         private void Slash(LocalPlayer player, Transform camera)

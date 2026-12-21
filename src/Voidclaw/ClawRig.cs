@@ -102,7 +102,7 @@ namespace VoidMelee.Voidclaw
                 length = 0f;
             }
             if (mode != ClawMode.Idle) nextFidget = life + Random.Range(9f, 18f);
-            else if (life > nextFidget) { Play(ClawMode.Fidget); t = 0f; length = ClawFrame.Duration(mode); }
+            else if (life > nextFidget && !Rigs.Held(this)) { Play(ClawMode.Fidget); t = 0f; length = ClawFrame.Duration(mode); }
             if (mode == ClawMode.Tear && hand != null && Time.time > nextRip)
             {
                 nextRip = Time.time + 0.14f;
@@ -149,7 +149,7 @@ namespace VoidMelee.Voidclaw
                 for (int j = 0; j < 3; j++)
                     if (joints[f, j] != null) joints[f, j].localRotation = Quaternion.Euler(Look.U(shown.Joint(f, j)));
             for (int i = 0; i < tendrils.Count; i++)
-                tendrils[i].localRotation = Quaternion.Euler(13f * Mathf.Sin(life * 2.3f + i * 1.7f), 13f * Mathf.Cos(life * 1.9f + i * 2.3f), 9f * Mathf.Sin(life * 1.3f + i));
+                if (tendrils[i] != null) tendrils[i].localRotation = Quaternion.Euler(13f * Mathf.Sin(life * 2.3f + i * 1.7f), 13f * Mathf.Cos(life * 1.9f + i * 2.3f), 9f * Mathf.Sin(life * 1.3f + i));
             foreach (var glow in glows)
                 if (glow.renderer != null) Look.SetGlow(glow.renderer, glow.slot, shown.Glow, block);
         }
