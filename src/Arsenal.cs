@@ -194,6 +194,9 @@ namespace VoidMelee
                 buttons.Right = mouse.rightButton.wasPressedThisFrame;
                 buttons.Middle = mouse.middleButton.wasPressedThisFrame;
             }
+            // F as well, unless it is meant for a door, seat or item
+            if (canUse && BepInEx.UnityInput.Current.GetKeyDown(Plugin.SpecialKey.Value)
+                && (Plugin.SpecialKey.Value != KeyCode.F || player.RaycastHandler == null || player.RaycastHandler.Current == null)) buttons.Middle = true;
             Current.Tick(player, camera, buttons);
         }
 
@@ -227,7 +230,6 @@ namespace VoidMelee
                 if (Implants.Count(implant) >= Implants.Most) Notice("You already have 3 of these");
                 else StartCoroutine(Install(player, held, implant));
             }
-            else if (Kind != Kind.None) PutAway(player, true);
             else if (held != null && Items.IsWeapon(held, out Kind kind, out int mark)) StartCoroutine(Equip(player, held, kind, mark));
         }
 

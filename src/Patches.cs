@@ -121,7 +121,7 @@ namespace VoidMelee
         {
             private static void Postfix(ref float __result)
             {
-                if (Arsenal.Active) __result = Mathf.Max(__result, Mathf.Max(Plugin.WarpRange.Value, Plugin.GrappleRange.Value) * Marks.Range(Arsenal.Mark) * 2f);
+                if (Arsenal.Active) __result = Mathf.Max(__result, Mathf.Max(Plugin.WarpRange.Value, Plugin.SurgeRange.Value) * Marks.Range(Arsenal.Mark) * 2f);
             }
         }
 

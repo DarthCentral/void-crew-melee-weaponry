@@ -10,7 +10,7 @@ namespace VoidMelee
     /// <summary>Your own Siege Hammer: the punch, the lunge, the discharge and its shells.</summary>
     internal class HammerController : Weapon
     {
-        private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 600f, ShellsPerCrate = 16f;
+        private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 600f, ShellsPerCrate = 32f;
 
         internal int Shells;
         private float nextPunch, busyUntil, punchAt, slamAt, lungeLeft;
@@ -20,7 +20,7 @@ namespace VoidMelee
         private float chargeStart;
         private static float Speed => Marks.Speed(Arsenal.Mark);
 
-        internal static int Capacity(int mark) => Mathf.Max(1, (Relics.Has(Relic.OverpackedShells) ? (6 + mark) / 2 : 5 + mark) - (Relics.Has(Relic.BreachingCharge) ? 2 : 0));
+        internal static int Capacity(int mark) => Mathf.Max(1, (Relics.Has(Relic.OverpackedShells) ? 6 + mark : 10 + 2 * mark) - (Relics.Has(Relic.BreachingCharge) ? 4 : 0));
 
         internal override byte EquipAnimation => (byte)HammerMode.Equip;
         internal override bool Moving => lungeLeft > 0f;

@@ -1,40 +1,52 @@
 using CG.Game.Player;
-using Gameplay.Utilities;
-using HarmonyLib;
-using System;
+using CG.Space;
 using UnityEngine;
 using VoidMelee.Model;
 using VoidMelee.Voidclaw;
 
 namespace VoidMelee
 {
-    /// <summary>Your own Thunderbringer: slashes, Impale, Storm and the longer grapple.</summary>
+    /// <summary>Your own Thunderbringer: slashes, Impale (with a lightning surge to far enemies) and Storm.</summary>
     internal class SwordController : Weapon
     {
-        private const float SlashLength = 0.62f, ImpaleHit = 0.36f, StormHit = 1.66f;
+        private const float SlashLength = 0.62f, ImpaleHit = 0.36f, StormHit = 1.66f, SurgeHit = 0.24f, StandOff = 4f;
 
-        private float nextSlash, nextImpale, nextStorm, busyUntil, impaleAt, stormAt;
-        private bool backhand;
+        private float nextSlash, nextImpale, nextStorm, busyUntil, impaleAt, stormAt, chargeUntil, nextSpark, surgeAt, letGoAt;
+        private OrbitObject aimed, surgeTarget;
+        private bool backhand, surging;
         private static float Speed => Marks.Speed(Arsenal.Mark);
-        private static float GrappleReach => Plugin.GrappleRange.Value * Marks.Range(Arsenal.Mark);
-
-        // The Scavenger's grapple, and how it was before
-        private ChannelGrapplingHook hook;
-        private float oldRange, oldSpeed, oldPull, oldAcceleration, oldTime;
-        private float nextHookCheck;
-        private int hookMark;
-        private bool loggedHookError;
+        private static float SurgeReach => Plugin.SurgeRange.Value * Marks.Range(Arsenal.Mark);
+        /// <summary>How far the host's Impale reaches: closer than this, there is no need to surge.</summary>
+        private static float ImpaleReach => 22f * Marks.Range(Arsenal.Mark);
 
         internal override byte EquipAnimation => (byte)SwordMode.Equip;
+        internal override bool Moving => surging;
 
         internal override void Tick(LocalPlayer player, Camera camera, Buttons buttons)
         {
             Transform eye = camera.transform;
+            aimed = Time.time >= nextImpale && chargeUntil == 0f ? Targets.MostAligned(player, eye.position, eye.forward, SurgeReach, Plugin.SurgeAngle.Value) : null;
+
+            if (chargeUntil > 0f)
+            {
+                if (Time.time < chargeUntil) { Crackle(eye); return; }
+                // Charged: raise the sword, then go
+                chargeUntil = 0f;
+                Begin(player, SwordMode.Impale);
+                surgeAt = Time.time + SurgeHit / Speed;
+                impaleAt = Time.time + ImpaleHit / Speed;
+            }
+            if (surgeAt > 0f && Time.time >= surgeAt)
+            {
+                surgeAt = 0f;
+                Surge(player);
+            }
             if (impaleAt > 0f && Time.time >= impaleAt)
             {
                 impaleAt = 0f;
                 ClawNet.ToHost(ClawOp.Impale, Arsenal.Mark, eye.position, eye.forward);
             }
+            if (surging && Time.time >= letGoAt) { surging = false; Body.LetGo(player); }
             if (stormAt > 0f && Time.time >= stormAt)
             {
                 stormAt = 0f;
@@ -51,8 +63,22 @@ namespace VoidMelee
             else if (buttons.Right && Time.time >= nextImpale)
             {
                 nextImpale = Time.time + Plugin.ImpaleCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.StormConduit) ? 1.5f : 1f);
-                impaleAt = Time.time + ImpaleHit / Speed;
-                Begin(player, SwordMode.Impale);
+                bool close = aimed != null && Vector3.Distance(eye.position, Targets.Surface(aimed, eye.position, out _)) <= ImpaleReach;
+                if (aimed != null && !close)
+                {
+                    // Far away: charge up first, then surge there as lightning and impale
+                    surgeTarget = aimed;
+                    chargeUntil = Time.time + Plugin.SurgeCharge.Value / Speed;
+                    busyUntil = chargeUntil + ThunderbringerPose.Duration(SwordMode.Impale) / Speed;
+                    nextSpark = 0f;
+                    Arsenal.Animate((byte)SwordMode.Fidget);
+                }
+                else
+                {
+                    // Close enough, or nothing in your crosshair: impale right here
+                    impaleAt = Time.time + ImpaleHit / Speed;
+                    Begin(player, SwordMode.Impale);
+                }
             }
             else if (buttons.LeftHeld && Time.time >= nextSlash)
             {
@@ -64,73 +90,70 @@ namespace VoidMelee
             }
         }
 
+        /// <summary>Red sparks jump around the blade while it charges.</summary>
+        private void Crackle(Transform eye)
+        {
+            if (Time.time < nextSpark) return;
+            nextSpark = Time.time + 0.07f;
+            Vector3 blade = eye.position + eye.forward * 0.9f - eye.right * 0.25f - eye.up * 0.15f;
+            var path = new Vector3[4];
+            for (int i = 0; i < path.Length; i++) path[i] = blade + Random.insideUnitSphere * 0.45f;
+            ClawNet.ToAll(ClawOp.ChainEffect, (object)path);
+        }
+
+        private void Surge(LocalPlayer player)
+        {
+            OrbitObject target = surgeTarget;
+            surgeTarget = null;
+            if (!Targets.Alive(target)) return; // Gone: the impale lands where you are
+            Vector3 from = player.transform.position, centre = target.CentralPosition;
+            Vector3 surface = Targets.Surface(target, from, out Vector3 normal);
+            Vector3 stand = surface + normal * StandOff, look = centre - stand;
+            if (look.sqrMagnitude < 0.01f) look = -normal;
+            Body.Hold(player); // Still for the stab, then free again
+            surging = true;
+            letGoAt = Time.time + (ImpaleHit - SurgeHit) / Speed + 0.35f;
+            player.Locomotion.SetPositionAndRotation(stand, Quaternion.LookRotation(look), true, false, true);
+
+            // A jagged bolt along the way you went
+            var path = new Vector3[12];
+            Vector3 side = Vector3.Cross(stand - from, Vector3.up).normalized;
+            if (side == Vector3.zero) side = Vector3.right;
+            float jag = Mathf.Min(25f, Vector3.Distance(from, stand) * 0.03f);
+            for (int i = 0; i < path.Length; i++)
+            {
+                float t = i / (path.Length - 1f);
+                Vector3 off = i == 0 || i == path.Length - 1 ? Vector3.zero : (side * Random.Range(-1f, 1f) + Vector3.up * Random.Range(-1f, 1f)) * jag;
+                path[i] = Vector3.Lerp(from, stand, t) + off;
+            }
+            ClawNet.ToAll(ClawOp.ChainEffect, (object)path);
+        }
+
         private void Begin(LocalPlayer player, SwordMode mode)
         {
-            busyUntil = Time.time + ThunderbringerPose.Duration(mode) / Speed;
+            busyUntil = Mathf.Max(busyUntil, Time.time + ThunderbringerPose.Duration(mode) / Speed);
             Arsenal.Animate((byte)mode);
             Relics.PayInBlood(player);
         }
 
-        internal override void Cancel(LocalPlayer player) { impaleAt = stormAt = busyUntil = 0f; }
-
-        // ---- Grapple
-
-        internal override void Always(LocalPlayer player)
+        internal override void Cancel(LocalPlayer player)
         {
-            if (Time.time < nextHookCheck) return;
-            nextHookCheck = Time.time + 0.5f;
-            bool wanted = Arsenal.Kind == Kind.Thunderbringer;
-            if (wanted == (hook != null) && (!wanted || hookMark == Arsenal.Mark)) return;
-            try
-            {
-                if (hook != null) Restore(); // Also when you swap to another mark
-                if (wanted) Lengthen(player);
-            }
-            catch (Exception e)
-            {
-                hook = null;
-                if (!loggedHookError) Plugin.Log.LogError("Could not change the grapple: " + e);
-                loggedHookError = true;
-            }
+            impaleAt = stormAt = busyUntil = chargeUntil = surgeAt = 0f;
+            surgeTarget = aimed = null;
+            if (surging) { surging = false; Body.LetGo(player); }
         }
 
-        private void Lengthen(LocalPlayer player)
+        internal override void Draw(Camera camera, GUIStyle style, float s)
         {
-            ChannelGrapplingHook found = player.Locomotion.GetAbility<ChannelGrapplingHook>();
-            if (found == null) return; // Not a Scavenger
-            Traverse t = Traverse.Create(found);
-            var range = t.Field("range").GetValue<ModifiableFloat>();
-            var time = t.Field("FiniteTimeDuration").GetValue<ModifiableFloat>();
-            oldRange = range.BaseValue;
-            oldTime = time.BaseValue;
-            oldSpeed = t.Field("projectileSpeed").GetValue<float>();
-            oldPull = t.Field("characterGrappleMaxSpeed").GetValue<float>();
-            oldAcceleration = t.Field("characterGrappleAcceleration").GetValue<float>();
-            hook = found;
-            hookMark = Arsenal.Mark;
-            float reach = GrappleReach;
-            range.SetBaseValue(Mathf.Max(oldRange, reach));
-            // The hook has to get there, and so do you, before the ability runs out
-            t.Field("projectileSpeed").SetValue(Mathf.Max(oldSpeed, reach / 1.5f));
-            t.Field("characterGrappleMaxSpeed").SetValue(Mathf.Max(oldPull, reach / 8f));
-            t.Field("characterGrappleAcceleration").SetValue(Mathf.Max(oldAcceleration, reach / 12f));
-            time.SetBaseValue(Mathf.Max(oldTime, 14f));
-        }
-
-        private void Restore()
-        {
-            ChannelGrapplingHook old = hook;
-            hook = null;
-            if (old == null) return;
-            Traverse t = Traverse.Create(old);
-            t.Field("range").GetValue<ModifiableFloat>().SetBaseValue(oldRange);
-            t.Field("FiniteTimeDuration").GetValue<ModifiableFloat>().SetBaseValue(oldTime);
-            t.Field("projectileSpeed").SetValue(oldSpeed);
-            t.Field("characterGrappleMaxSpeed").SetValue(oldPull);
-            t.Field("characterGrappleAcceleration").SetValue(oldAcceleration);
+            if (aimed == null) return;
+            Vector3 p = camera.WorldToScreenPoint(aimed.CentralPosition);
+            if (p.z <= 0f) return;
+            float metres = Vector3.Distance(camera.transform.position, aimed.CentralPosition);
+            style.normal.textColor = new Color(1f, 0.45f, 0.40f);
+            GUI.Label(new Rect(p.x - 150 * s, Screen.height - p.y - 26 * s, 300 * s, 52 * s), metres > ImpaleReach ? $"[ >> ]\n{metres:0} m" : "[   ]", style);
         }
 
         internal override string Status() =>
-            $"Thunderbringer Mk {Arsenal.Mark}     Impale: {Wait(nextImpale)}" + (Arsenal.Mark == 3 ? $"     Storm: {Wait(nextStorm)}" : "") + (hook != null ? $"\nGrapple: {GrappleReach / 1000f:0.#} km" : "");
+            $"Thunderbringer Mk {Arsenal.Mark}     Impale: {Wait(nextImpale)}" + (Arsenal.Mark == 3 ? $"     Storm: {Wait(nextStorm)}" : "") + $"\nSurge: {SurgeReach / 1000f:0.#} km";
     }
 }

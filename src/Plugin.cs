@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.9"; // Keep in step with package/manifest.json
+        public const string Version = "0.4.0"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -23,13 +23,13 @@ namespace VoidMelee
         internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage;
         internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
-        internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
+        internal static ConfigEntry<float> SurgeRange, SurgeAngle, SurgeCharge, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
         internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
         internal static ConfigEntry<int> ChainJumps, ChargeShells;
         internal static ConfigEntry<float> DischargeDamage, ChargeSeconds, ChargePower, PunchInterval, ShockwaveLength, ConeAngle, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
         internal static ConfigEntry<float> Glow, DropChance, MarkRange, MarkSpeed, MarkCooldown;
         internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked, StartWithMk3;
-        internal static ConfigEntry<KeyCode> EquipKey, UnequipKey, DropKey, ReloadKey;
+        internal static ConfigEntry<KeyCode> EquipKey, UnequipKey, DropKey, ReloadKey, SpecialKey;
 
         private int loadAttempts;
         private float nextLoad;
@@ -77,7 +77,9 @@ namespace VoidMelee
             SingularityCrewDamage = Config.Bind(claw, "SingularityCrewDamagePerSecond", 6f, "For people inside it.");
 
             SlashDamage = PerMark(sword, "SlashDamage", "Half energy, half kinetic. Impale does six times as much.", 70f, 105f, 150f);
-            GrappleRange = Config.Bind(sword, "GrappleRange", 2000f, "Range of the Scavenger's grapple in metres.");
+            SurgeRange = Config.Bind(sword, "SurgeRange", 1500f, "How far Impale can surge you as lightning towards the enemy you look at, in metres.");
+            SurgeAngle = Config.Bind(sword, "SurgeAimAngle", 12f, "How far from your crosshair, in degrees, an enemy can be to surge to it or to be impaled up close.");
+            SurgeCharge = Config.Bind(sword, "SurgeChargeSeconds", 0.45f, "How long the sword charges before it surges.");
             ImpaleSeconds = Config.Bind(sword, "ImpaleDisableSeconds", 30f, "How long an impaled ship cannot move or shoot.");
             ImpaleCooldown = Config.Bind(sword, "ImpaleCooldown", 25f, "Seconds.");
             ImpaleBonus = Config.Bind(sword, "ImpaleDamageMultiplier", 1.5f, "Damage that an impaled ship takes from everything. Does not multiply with a shattered ship's: the higher one counts.");
@@ -92,7 +94,7 @@ namespace VoidMelee
             StormCooldown = Config.Bind(sword, "StormCooldown", 120f, "Seconds.");
 
             PunchDamage = PerMark(hammer, "PunchDamage", "Kinetic. The shockwave does about a third as much.", 250f, 400f, 600f);
-            DischargeDamage = Config.Bind(hammer, "DischargeDamagePerShellMk3", 2500f, "Mk 3 only. Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.");
+            DischargeDamage = Config.Bind(hammer, "DischargeDamagePerShellMk3", 1500f, "Mk 3 only. Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.");
             PunchInterval = Config.Bind(hammer, "PunchInterval", 1.8f, "Seconds between punches.");
             ChargeShells = Config.Bind(hammer, "ChargeMaxShells", 4, "The most shells that a charged punch can use.");
             ChargeSeconds = Config.Bind(hammer, "ChargeSecondsPerShell", 0.55f, "How long to hold the button for each shell.");
@@ -100,12 +102,13 @@ namespace VoidMelee
             ShockwaveLength = Config.Bind(hammer, "ShockwaveConeLength", 100f, "How far the shockwave of a punch reaches in front of you, in metres. Every shell of a charged punch adds three quarters of this.");
             ConeAngle = Config.Bind(hammer, "ConeAngle", 40f, "How wide the shockwave and the shrapnel spread, in degrees from the middle to the edge.");
             LungeDistance = Config.Bind(hammer, "LungeDistance", 550f, "Metres.");
-            ShrapnelRange = Config.Bind(hammer, "ShrapnelRange", 800f, "Metres.");
+            ShrapnelRange = Config.Bind(hammer, "ShrapnelRange", 950f, "Metres.");
             ShatterSeconds = Config.Bind(hammer, "ShatterSeconds", 20f, "How long a shattered ship cannot move and takes extra damage.");
             ShatterBonus = Config.Bind(hammer, "ShatterDamageMultiplier", 1.5f, "Damage that a shattered ship takes from everything.");
 
             Glow = Config.Bind("Look", "GlowStrength", 12f, "Brightness of the glowing parts.");
-            EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Puts your weapon away, equips one that you carry, or installs a suit upgrade that you carry.");
+            EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Equips a weapon that you carry, or installs a suit upgrade that you carry.");
+            SpecialKey = Config.Bind("Controls", "Special", KeyCode.F, "The Mk 3 special: Singularity, Storm or Discharge. Middle click works too. Things that F uses, like doors, come first.");
             UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.G, "Also puts your weapon away while your hands are empty. With something in your hands, G lets go of it instead.");
             EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
@@ -140,6 +143,13 @@ namespace VoidMelee
             {
                 if (UnequipKey.Value == KeyCode.F) UnequipKey.Value = KeyCode.G;
                 defaults.Value = 5;
+            }
+            if (defaults.Value < 6)
+            {
+                // The hammer holds twice as many shells, so each one is worth a bit less
+                if (DischargeDamage.Value == 2500f) DischargeDamage.Value = 1500f;
+                if (ShrapnelRange.Value == 800f) ShrapnelRange.Value = 950f;
+                defaults.Value = 6;
             }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
