@@ -51,7 +51,7 @@ Half energy, half kinetic. While it is equipped, a Scavenger's grapple reaches 2
 | Left click | Punch: huge, slow hits with a shockwave that pushes enemies away |
 | Hold left click | Charged punch: loads a shell about every half second, up to 4. Let go to hit. With 4 shells it does 9 times the damage, and its shockwave reaches 4 times as far (160 m) and carries twice as much of that damage. |
 | Right click | Lunge where you look. Hurts what you hit and everything behind you. Uses 1 shell. |
-| Middle click | Discharge: fires every shell at once. Shatters the target, which cannot move and takes 50% more damage from everything, and sends a cone of shrapnel past it. |
+| Middle click (Mk 3) | Discharge: fires every shell at once for 2,500 damage each, 20,000 with all 8. Shatters the target, which cannot move and takes 50% more damage from everything, and sends a cone of shrapnel past it. |
 | Use a crate of heavy caliber, or R while carrying one | Reload |
 
 ## Suit upgrades
