@@ -227,7 +227,7 @@ namespace VoidMelee
                     + (mark == 3 ? " It also discharges again and again.\nMiddle click: Storm." : "")
                 : "An arm-mounted hydraulic ram.\nLeft click: punch. Hold to charge it with up to 4 shells.\nRight click: lunge (1 shell).\n" + (mark == 3 ? "Middle click: discharge every shell for enormous damage.\n" : "") + "Reload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
-            VoidCrewAsset asset = Describe(root, id, name, text + (mark == 1 ? "" : $"\nBetter than a Mk I: more damage, {Marks.Range(mark) - 1f:+0%;-0%} range, {Marks.Speed(mark) - 1f:+0%;-0%} attack speed, {Marks.Cooldown(mark) - 1f:+0%;-0%} cooldowns.") + "\nPick up to equip. F puts it away. It only works out in space.",
+            VoidCrewAsset asset = Describe(root, id, name, text + (mark == 1 ? "" : $"\nBetter than a Mk I: more damage, {Marks.Range(mark) - 1f:+0%;-0%} range, {Marks.Speed(mark) - 1f:+0%;-0%} attack speed, {Marks.Cooldown(mark) - 1f:+0%;-0%} cooldowns.") + "\nPick up to equip. G puts it away. It only works out in space.",
                 kind == Kind.Voidclaw ? LoadIcon($"voidclaw{mark}.png") : Icons.Draw(Rigs.Parts(kind, mark)));
 
             var carry = root.AddComponent<CarryableBaseAsset>();

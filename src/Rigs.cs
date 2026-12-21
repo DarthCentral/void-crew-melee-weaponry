@@ -93,7 +93,7 @@ namespace VoidMelee
         {
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
                 if (t != transform && !joints.ContainsKey(t.name))
-                    joints[t.name] = new Joint { Transform = t, Position = t.localPosition, Rotation = t.localRotation, Scale = t.localScale.x };
+                    joints[t.name] = new Joint { Transform = t, Position = t.localPosition, Rotation = t.localRotation, Scale = t.name.StartsWith("Flame") || t.name == "Shock" ? 1f : t.localScale.x }; // Flames and the shockwave are built switched off
             Weapon = joints.ContainsKey("Drum") ? Kind.SiegeHammer : Kind.Thunderbringer; // Copies may lose it
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {

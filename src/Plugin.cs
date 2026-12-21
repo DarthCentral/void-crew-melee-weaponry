@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.7"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.8"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -106,7 +106,7 @@ namespace VoidMelee
 
             Glow = Config.Bind("Look", "GlowStrength", 12f, "Brightness of the glowing parts.");
             EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Puts your weapon away, equips one that you carry, or installs a suit upgrade that you carry.");
-            UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.F, "Also puts your weapon away, unless you look at something that the game's own use key works on.");
+            UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.G, "Also puts your weapon away while your hands are empty. With something in your hands, G lets go of it instead.");
             EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
             DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
@@ -135,6 +135,11 @@ namespace VoidMelee
             {
                 if (ShrapnelRange.Value == 500f) ShrapnelRange.Value = 800f;
                 defaults.Value = 4;
+            }
+            if (defaults.Value < 5)
+            {
+                if (UnequipKey.Value == KeyCode.F) UnequipKey.Value = KeyCode.G;
+                defaults.Value = 5;
             }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),

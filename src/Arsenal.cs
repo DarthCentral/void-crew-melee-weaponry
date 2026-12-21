@@ -176,7 +176,7 @@ namespace VoidMelee
                 if (!Active && !Tucked && Kind != Kind.None && canUse && CanShow(player) && click != null && player.Payload == null && (player.RaycastHandler == null || player.RaycastHandler.Current == null)
                     && (click.leftButton.wasPressedThisFrame || click.rightButton.wasPressedThisFrame || click.middleButton.wasPressedThisFrame))
                     Notice($"You can't use the {Title(Kind)} inside a ship");
-                if (Active && canUse && player.Payload != null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.DropKey.Value)) player.ReleaseCarryable();
+                if (Kind != Kind.None && canUse && player.Payload != null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.DropKey.Value)) player.ReleaseCarryable();
                 return;
             }
             if (camera == null) return;
@@ -212,8 +212,9 @@ namespace VoidMelee
                 }
                 if (held != null) skip = 0; // Picking the same one up again equips it
             }
-            // F is also the game's use key, so doors, seats and items come first
-            if (canUse && Kind != Kind.None && BepInEx.UnityInput.Current.GetKeyDown(Plugin.UnequipKey.Value) && (player.RaycastHandler == null || player.RaycastHandler.Current == null))
+            // With full hands the same key lets go of what you carry. F is the game's use key, so if someone picks it, doors and items come first.
+            if (canUse && Kind != Kind.None && held == null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.UnequipKey.Value)
+                && (Plugin.UnequipKey.Value != KeyCode.F || player.RaycastHandler == null || player.RaycastHandler.Current == null))
             {
                 PutAway(player, true);
                 return;
