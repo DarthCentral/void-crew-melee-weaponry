@@ -55,7 +55,7 @@ Half energy, half kinetic.
 | Hold left click | Charged punch: loads a shell about every half second, up to 4. Let go to hit. With 4 shells it does 9 times the damage, and its cone reaches 4 times as far (400 m) and carries twice as much of that damage. |
 | Right click | Lunge where you look. Hurts what you hit and everything behind you. Uses 1 shell. |
 | F or middle click (Mk 3) | Discharge: fires every shell at once for 1,500 damage each, 24,000 with all 16. Shatters the target, which cannot move and takes 50% more damage from everything, and sends a wide cone of shrapnel past it, over 1.3 km long. |
-| Use a crate of heavy caliber, or R while carrying one | Reload |
+| Use any ammo crate (heavy caliber, Mk 1 to 3, missiles...), or R while carrying one | Reload. While the hammer is not full, this loads it instead of picking the crate up |
 
 ### Lifeweaver
 A support weapon that heals your ship, and the only one that also works inside the ship. It works alongside the welder: it only mends the hull damage that welding breaches cannot give back, and breaches still need fixing by hand.
