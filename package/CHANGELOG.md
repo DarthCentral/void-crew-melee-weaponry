@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2
+- Siege Hammer: reloads from heavy caliber crates again, whether you carry one (R) or look at one (R or click)
+
 ## 0.5.1
 - Lifeweaver: charges by itself while equipped (90 seconds at Mk I, faster at higher marks); hits still charge it faster
 - Lifeweaver: works inside the ship too. Clicks on buttons, levers and consoles are left alone
