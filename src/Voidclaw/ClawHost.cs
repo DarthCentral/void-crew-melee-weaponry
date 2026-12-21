@@ -156,12 +156,24 @@ namespace VoidMelee.Voidclaw
             return Targets.Alive(found) ? found : null;
         }
 
+        /// <summary>
+        /// What the game's SpawnCarryable does. That one fails after making the item when there is no sector yet,
+        /// which used to leave a copy behind while you kept the weapon.
+        /// </summary>
+        internal static OrbitObject Spawn(GUIDUnion guid, Vector3 at, Quaternion turn)
+        {
+            var made = CG.Network.ObjectFactory.InstantiateSpaceObjectByGUID(guid, at, turn, null) as OrbitObject;
+            GameSessionSector sector = GameSessionManager.ActiveSector;
+            if (made != null && sector != null) sector.AddOrbitObject(made, true);
+            return made;
+        }
+
         private static void MakeItem(int actor, Kind kind, int mark, Vector3 at)
         {
             int made = -1;
             try
             {
-                OrbitObject item = SpawnUtils.SpawnCarryable(Items.Guid(kind, Mathf.Clamp(mark, 1, 3)), at, Quaternion.identity);
+                OrbitObject item = Spawn(Items.Guid(kind, Mathf.Clamp(mark, 1, 3)), at, Quaternion.identity);
                 if (item != null) made = item.ViewID;
             }
             catch (Exception e) { Plugin.Log.LogError("Could not turn a weapon back into an item: " + e); }
@@ -471,7 +483,7 @@ namespace VoidMelee.Voidclaw
         private System.Collections.IEnumerator Place(Kind kind, List<CG.Ship.Hull.CarryablesSocket> free, Vector3 near)
         {
             CarryableObject item = null;
-            try { item = SpawnUtils.SpawnCarryable(Items.Guid(kind, 3), free.Count > 0 ? free[0].transform.position : near, Quaternion.identity) as CarryableObject; }
+            try { item = Spawn(Items.Guid(kind, 3), free.Count > 0 ? free[0].transform.position : near, Quaternion.identity) as CarryableObject; }
             catch (Exception e) { Plugin.Log.LogError($"Could not make a {kind} Mk III: " + e); }
             if (item == null) yield break;
             yield return new WaitForSeconds(0.5f); // Lets the new item start up before it goes in
