@@ -117,7 +117,7 @@ namespace VoidMelee.Voidclaw
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
 
                 // ---- Siege Hammer
-                case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer); break;
+                case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer, Mathf.Clamp((int)a[4], 0, 8)); break;
                 case ClawOp.LungeBlast:
                     foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], 90f, 40f))
                         Hit(o, wielder, Plugin.PunchDamage[Index(a[1])].Value * hammer, point, Kinetic());
@@ -334,10 +334,12 @@ namespace VoidMelee.Voidclaw
         private static void Push(OrbitObject o, Vector3 direction, float speed) =>
             o.SetFixedDurationVelocity(direction.normalized * speed * Mathf.Clamp(15f / Mathf.Max(1f, o.Radius), 0.1f, 1.5f), 0.7f);
 
-        private void Punch(CrewMember wielder, int index, Vector3 eye, Vector3 forward, float power)
+        /// <summary>Every shell of a charged punch adds damage, reach and a wider, stronger shockwave.</summary>
+        private void Punch(CrewMember wielder, int index, Vector3 eye, Vector3 forward, float power, int shells)
         {
-            float damage = Plugin.PunchDamage[index].Value * power, radius = Plugin.ShockwaveRadius.Value;
-            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach, 55f), eye);
+            float damage = Plugin.PunchDamage[index].Value * power * (1f + Plugin.ChargePower.Value * shells), radius = Plugin.ShockwaveRadius.Value * (1f + 0.75f * shells);
+            float share = shells > 0 ? 0.6f : 0.3f;
+            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach + 4f * shells, 55f), eye);
             Vector3 centre = struck != null ? point : eye + forward * 6f;
             ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, radius);
             if (struck != null) { Hit(struck, wielder, damage, point, Kinetic()); }
@@ -346,8 +348,8 @@ namespace VoidMelee.Voidclaw
                 if (!Targets.Hostile(o, wielder)) continue;
                 float distance = Vector3.Distance(centre, Targets.Surface(o, centre, out _));
                 if (distance > radius) continue;
-                if (o != struck) Hit(o, wielder, damage * 0.3f * (1f - 0.5f * distance / radius), o.CentralPosition, Kinetic());
-                if (Targets.Alive(o)) Push(o, o.CentralPosition - eye, 60f);
+                if (o != struck) Hit(o, wielder, damage * share * (1f - 0.5f * distance / radius), o.CentralPosition, Kinetic());
+                if (Targets.Alive(o)) Push(o, o.CentralPosition - eye, 60f + 30f * shells);
             }
         }
 
