@@ -13,7 +13,7 @@ using VoidMelee.Voidclaw;
 namespace VoidMelee
 {
     /// <summary>Which mouse buttons count for the weapon this frame.</summary>
-    internal struct Buttons { public bool LeftHeld, Right, Middle; }
+    internal struct Buttons { public bool LeftHeld, LeftDown, Right, Middle, Blocked; }
 
     /// <summary>What one weapon does while you wield it. Damage is dealt by the host.</summary>
     internal abstract class Weapon
@@ -154,13 +154,14 @@ namespace VoidMelee
                 return;
             }
             if (camera == null) return;
-            var buttons = new Buttons();
+            var buttons = new Buttons { Blocked = !canUse };
             Mouse mouse = Mouse.current;
             if (canUse && mouse != null)
             {
                 // Looking at something you can pick up: the click belongs to that. Anything else you look at does not stop an attack.
                 var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
                 bool overItem = seen != null && seen.GetComponentInParent<CarryableObject>() != null;
+                buttons.LeftDown = mouse.leftButton.isPressed; // Also over an item, so that a charge is not let go by accident
                 buttons.LeftHeld = mouse.leftButton.isPressed && !overItem;
                 buttons.Right = mouse.rightButton.wasPressedThisFrame;
                 buttons.Middle = mouse.middleButton.wasPressedThisFrame;

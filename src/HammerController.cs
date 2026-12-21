@@ -10,12 +10,14 @@ namespace VoidMelee
     /// <summary>Your own Siege Hammer: the punch, the lunge, the discharge and its shells.</summary>
     internal class HammerController : Weapon
     {
-        private const float PunchHit = 0.31f, SlamHit = 2.46f, LungeSpeed = 450f, ShellsPerCrate = 16f;
+        private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 450f, ShellsPerCrate = 16f;
 
         internal int Shells;
         private float nextPunch, busyUntil, punchAt, slamAt, lungeLeft;
         private Vector3 lungeDirection, lungePosition;
-        private int discharging;
+        private int discharging, punchShells;
+        private bool charging, windUp;
+        private float chargeStart;
 
         internal static int Capacity(int mark) => Mathf.Max(1, (Relics.Has(Relic.OverpackedShells) ? (6 + mark) / 2 : 5 + mark) - (Relics.Has(Relic.BreachingCharge) ? 2 : 0));
 
@@ -28,13 +30,14 @@ namespace VoidMelee
             if (punchAt > 0f && Time.time >= punchAt)
             {
                 punchAt = 0f;
-                ClawNet.ToHost(ClawOp.Punch, Arsenal.Mark, eye.position, eye.forward);
+                ClawNet.ToHost(ClawOp.Punch, Arsenal.Mark, eye.position, eye.forward, punchShells);
             }
             if (slamAt > 0f && Time.time >= slamAt)
             {
                 slamAt = 0f;
                 ClawNet.ToHost(ClawOp.Discharge, Arsenal.Mark, discharging, eye.position, eye.forward);
             }
+            if (charging) { Charge(player, buttons); return; }
             if (Time.time < busyUntil || lungeLeft > 0f) return;
 
             if (buttons.Middle)
@@ -55,11 +58,53 @@ namespace VoidMelee
             }
             else if (buttons.LeftHeld && Time.time >= nextPunch)
             {
-                nextPunch = Time.time + Plugin.PunchInterval.Value;
-                punchAt = Time.time + PunchHit;
-                Arsenal.Animate((byte)HammerMode.Punch);
-                Relics.PayInBlood(player);
+                // With shells left, the punch waits until you let go: a tap is a normal one, holding on charges it
+                if (Shells == 0 || Plugin.ChargeShells.Value < 1) { Punch(player); return; }
+                charging = true;
+                windUp = false;
+                chargeStart = Time.time;
             }
+        }
+
+        private void Punch(LocalPlayer player)
+        {
+            punchShells = 0;
+            nextPunch = Time.time + Plugin.PunchInterval.Value;
+            punchAt = Time.time + PunchHit;
+            Arsenal.Animate((byte)HammerMode.Punch);
+            Relics.PayInBlood(player);
+        }
+
+        // ---- Charged punch
+
+        private int Most => Mathf.Min(Shells, Plugin.ChargeShells.Value);
+        private int Charged => Mathf.Clamp(Mathf.FloorToInt((Time.time - chargeStart - Tap) / Mathf.Max(0.05f, Plugin.ChargeSeconds.Value)), 0, Most);
+
+        private void Charge(LocalPlayer player, Buttons buttons)
+        {
+            if (buttons.Blocked) { StopCharge(); return; } // A menu opened. The shells are kept.
+            if (buttons.LeftDown)
+            {
+                if (windUp || Time.time < chargeStart + Tap) return;
+                windUp = true;
+                Arsenal.Animate((byte)HammerMode.Charge);
+                return;
+            }
+            int shells = Charged;
+            charging = false;
+            if (shells == 0) { Punch(player); return; }
+            Shells -= shells;
+            punchShells = shells;
+            punchAt = Time.time + SmashHit;
+            Begin(player, HammerMode.Smash);
+            nextPunch = Time.time + Plugin.PunchInterval.Value;
+        }
+
+        private void StopCharge()
+        {
+            if (!charging) return;
+            charging = false;
+            if (windUp) Arsenal.Animate((byte)HammerMode.Idle);
         }
 
         private void Begin(LocalPlayer player, HammerMode mode)
@@ -71,6 +116,7 @@ namespace VoidMelee
 
         internal override void Cancel(LocalPlayer player)
         {
+            StopCharge();
             // A discharge that never landed gives its shells back
             if (slamAt > 0f) Shells = discharging;
             punchAt = slamAt = busyUntil = 0f;
@@ -124,7 +170,7 @@ namespace VoidMelee
         /// <summary>Loads from the crate you look at, or from the one you carry. False when there was nothing to do.</summary>
         internal bool Reload(LocalPlayer player, bool carriedToo)
         {
-            if (Arsenal.Kind != Kind.SiegeHammer || player == null || Time.time < busyUntil) return false;
+            if (Arsenal.Kind != Kind.SiegeHammer || player == null || charging || Time.time < busyUntil) return false;
             int need = Capacity(Arsenal.Mark) - Shells;
             if (need <= 0) return false;
             var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
@@ -146,7 +192,8 @@ namespace VoidMelee
             return true;
         }
 
-        internal override string Status() =>
+        internal override string Status() => charging && windUp
+            ? $"Siege Hammer Mk {Arsenal.Mark}     Charging: {Charged}/{Most} shells" + (Charged == Most ? "\nFull charge. Let go to punch!" : "") :
             $"Siege Hammer Mk {Arsenal.Mark}     Shells: {Shells}/{Capacity(Arsenal.Mark)}" + (Shells == 0 ? $"\nReload at a crate of heavy caliber ({Plugin.ReloadKey.Value} if you carry one)" : "");
     }
 }

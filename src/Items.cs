@@ -225,7 +225,7 @@ namespace VoidMelee
                     + (mark == 3 ? "\nMiddle click while latched: Singularity." : "")
                 : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic. Scavengers can grapple up to 2 km.\nLeft click: slash, which can chain lightning between enemies.\nRight click: impale, which shuts a ship down and weakens it."
                     + (mark == 3 ? " It also discharges again and again.\nMiddle click: Storm." : "")
-                : "An arm-mounted hydraulic ram.\nLeft click: punch.\nRight click: lunge (1 shell).\nMiddle click: discharge every shell.\nReload at a crate of heavy caliber.";
+                : "An arm-mounted hydraulic ram.\nLeft click: punch. Hold to charge it with up to 4 shells.\nRight click: lunge (1 shell).\nMiddle click: discharge every shell.\nReload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
             VoidCrewAsset asset = Describe(root, id, name, text + "\nPick up to equip. 1 puts it away. It only works out in space.",
                 kind == Kind.Voidclaw ? LoadIcon($"voidclaw{mark}.png") : Icons.Draw(Rigs.Parts(kind, mark)));

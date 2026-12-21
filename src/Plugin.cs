@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.2"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.3"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -25,8 +25,8 @@ namespace VoidMelee
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
         internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
         internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
-        internal static ConfigEntry<int> ChainJumps;
-        internal static ConfigEntry<float> PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
+        internal static ConfigEntry<int> ChainJumps, ChargeShells;
+        internal static ConfigEntry<float> ChargeSeconds, ChargePower, PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
         internal static ConfigEntry<float> Glow, DropChance;
         internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked;
         internal static ConfigEntry<KeyCode> EquipKey, DropKey, ReloadKey;
@@ -89,6 +89,9 @@ namespace VoidMelee
             PunchDamage = PerMark(hammer, "PunchDamage", "Kinetic. The shockwave does about a third as much.", 250f, 400f, 600f);
             DischargeDamage = PerMark(hammer, "DischargeDamagePerShell", "Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.", 350f, 500f, 700f);
             PunchInterval = Config.Bind(hammer, "PunchInterval", 1.8f, "Seconds between punches.");
+            ChargeShells = Config.Bind(hammer, "ChargeMaxShells", 4, "The most shells that a charged punch can use.");
+            ChargeSeconds = Config.Bind(hammer, "ChargeSecondsPerShell", 0.55f, "How long to hold the button for each shell.");
+            ChargePower = Config.Bind(hammer, "ChargeDamagePerShell", 2f, "Extra damage for each shell in a charged punch, in normal punches. 2 means that four shells hit nine times as hard.");
             ShockwaveRadius = Config.Bind(hammer, "ShockwaveRadius", 40f, "Metres.");
             LungeDistance = Config.Bind(hammer, "LungeDistance", 400f, "Metres.");
             ShrapnelRange = Config.Bind(hammer, "ShrapnelRange", 500f, "Metres.");
