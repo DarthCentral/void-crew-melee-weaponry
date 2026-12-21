@@ -63,8 +63,9 @@ namespace VoidMelee.Model
                 nozzle.Add(Mat.GunBlack).Tube(t => new V3(0, 0, -0.068f * t), (t, b) => 0.0125f + 0.0095f * t * t, 10, 18, false);
                 nozzle.Add(Mat.GunGrey).Ring(new V3(0, 0, -0.066f), 0.0205f, 0.007f, 0.0045f, 0, 0, 24);
                 nozzle.Add(Mat.GunGrey).Ring(new V3(0, 0, -0.012f), 0.0125f, 0.010f, 0.0045f, 0, 0, 24);
-                nozzle.Add(Mat.Plasma).Rod(new V3(0, 0, -0.052f), new V3(0, 0, -0.056f), 0.0155f, 18);
+                nozzle.Add(Mat.GunBlack).Rod(new V3(0, 0, -0.052f), new V3(0, 0, -0.056f), 0.0155f, 18); // Dark inside until it fires
                 Part flame = New("Flame" + i, nozzle, new V3(0, 0, -0.062f));
+                flame.Scale = 0.001f; // Off unless an attack lights it
                 flame.Add(Mat.Plasma).Tube(t => new V3(0, 0, -0.20f * t), (t, b) => 0.0165f * (float)Math.Pow(1 - t, 0.7) * (1 + 0.16f * Sin(4 * b + t * 9)) + 0.0004f, 16, 14);
             }
 
@@ -128,6 +129,7 @@ namespace VoidMelee.Model
                     hs.Shard(new V3(Cos(a) * w * 0.52f, 0.004f + Sin(a) * h * 0.52f, 0.160f), new V3(Cos(a) * 0.55f, Sin(a) * 0.55f, 1), 0.095f, 0.0125f, 4, 0.25f);
                 }
             Part shock = New("Shock", head, new V3(0, 0.004f, 0.25f));
+            shock.Scale = 0.001f; // Only shows during a punch
             shock.Add(Mat.Plasma).Ring(default, 0.92f, 0.03f, 0.05f, 20, 0.05f, 120);
             shock.Add(Mat.Plasma).Ring(default, 0.62f, 0.02f, 0.03f, 0, 0, 72);
 
