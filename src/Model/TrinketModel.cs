@@ -29,12 +29,18 @@ namespace VoidMelee.Model
         public static List<Part> Relic(int type)
         {
             var body = new Part { Name = "Relic" };
-            Mat heart = type == 1 || type == 2 ? Mat.RedLightning : type == 3 ? Mat.Plasma : Mat.VoidGlow;
-            Mat cage = type == 2 ? Mat.Gold : type == 3 ? Mat.GunGrey : type == 1 ? Mat.Crimson : Mat.ClawMetal;
+            Mat heart = type == 1 || type == 2 || type == 6 || type == 7 || type == 8 ? Mat.RedLightning : type == 3 || type == 9 || type == 10 ? Mat.Plasma : Mat.VoidGlow;
+            Mat cage = type == 2 || type == 7 || type == 10 ? Mat.Gold : type == 3 || type == 9 ? Mat.GunGrey : type == 1 || type == 6 ? Mat.Crimson : type == 8 ? Mat.BareSteel : type == 5 ? Mat.Silver : Mat.ClawMetal;
             if (type == 4) body.Add(Mat.VoidFlesh).Sphere(default, 0.062f, 18, 26, 0.12f);
+            else if (type >= 9) body.Add(heart).Sphere(default, 0.034f, 14, 20, 0.10f);
+            else if (type >= 5)
+            {
+                body.Add(heart).Shard(new V3(0, 0, -0.095f), new V3(0, 0, 1), 0.19f, 0.030f, type - 1, 0.45f);
+                body.Add(heart).Shard(new V3(-0.055f, 0, 0), new V3(1, 0, 0), 0.11f, 0.022f, type - 1, 0.50f);
+            }
             else body.Add(heart).Shard(new V3(0, 0, -0.10f), new V3(0, 0, 1), 0.20f, 0.045f, 5 + type, 0.45f);
             Geo claws = body.Add(cage), dark = body.Add(Mat.DarkArmor), light = body.Add(heart);
-            int count = 4 + type;
+            int count = type > 4 ? type - 2 : 4 + type;
             for (int i = 0; i < count; i++)
             {
                 float a = 2 * Pi * i / count;
@@ -42,6 +48,8 @@ namespace VoidMelee.Model
             }
             dark.Ring(new V3(0, 0, -0.128f), 0.030f, 0.030f, 0.022f, count, 0.008f, count * 12);
             light.Ring(new V3(0, 0, -0.108f), 0.036f, 0.006f, 0.010f, 0, 0, 40);
+            if (type >= 9) dark.Ring(default, 0.058f, 0.010f, 0.014f, 9, 0.006f, 108);
+            if (type == 10) light.Ring(new V3(0, 0, 0.045f), 0.050f, 0.005f, 0.007f, 0, 0, 40);
             if (type == 4) light.Ring(default, 0.098f, 0.006f, 0.008f, 14, 0.006f, 112);
             return new List<Part> { body };
         }

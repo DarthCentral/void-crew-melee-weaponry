@@ -134,8 +134,8 @@ namespace VoidMelee.Model
             float Hold(float a, float b, float c, float d) => WeaponFrame.Hold(t, a, b, c, d);
             var f = new WeaponFrame
             {
-                Move = new V3(0.004f * Sin(life * 0.8f), 0.007f * Sin(life * 1.4f), 0),
-                Turn = new V3(1.5f * Sin(life * 1.4f + 0.6f), 1.2f * Sin(life * 0.7f), 1.8f * Sin(life * 0.6f)),
+                Move = new V3(0.0015f * Sin(life * 0.8f), 0.003f * Sin(life * 1.4f), 0),
+                Turn = new V3(0.6f * Sin(life * 1.4f + 0.6f), 0.5f * Sin(life * 0.7f), 0.7f * Sin(life * 0.6f)),
                 Glow = 1f + 0.25f * Sin(life * 9f) * Sin(life * 2.3f)
             };
             float open = 0.0025f + 0.0025f * Sin(life * 1.9f), wild = 0.25f, haloSpin = life * 60, haloSlide = 0, twist = 0;

@@ -156,8 +156,8 @@ namespace VoidMelee.Model
             // Idle: heavy, slow, with the ram creeping and the drum ticking round now and then
             var f = new WeaponFrame
             {
-                Move = new V3(0.003f * Sin(life * 0.7f), 0.006f * Sin(life * 1.25f), 0),
-                Turn = new V3(1.3f * Sin(life * 1.25f + 0.5f), 0.8f * Sin(life * 0.6f), 1.0f * Sin(life * 0.5f)),
+                Move = new V3(0.0012f * Sin(life * 0.7f), 0.0025f * Sin(life * 1.25f), 0),
+                Turn = new V3(0.5f * Sin(life * 1.25f + 0.5f), 0.3f * Sin(life * 0.6f), 0.4f * Sin(life * 0.5f)),
                 Glow = 0.35f + 0.08f * Sin(life * 1.7f)
             };
             float ram = 0.006f * Sin(life * 1.25f + 1f), flaps = 6 + 4 * Sin(life * 1.25f), flame = 0.001f, shock = 0.001f, eject = -1;

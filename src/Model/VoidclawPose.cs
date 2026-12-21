@@ -17,12 +17,12 @@ namespace VoidMelee.Model
         {
             // Idle: slow breathing, a ripple through the fingers, and a twitch every few seconds
             var f = new ClawFrame { Curl = new float[5], Spread = 0.35f, OrbitSpeed = 55f, Glow = 1f + 0.22f * Sin(life * 2.1f) };
-            f.HandMove = new V3(0.004f * Sin(life * 0.9f), 0.007f * Sin(life * 1.55f), 0.004f * Sin(life * 1.1f));
-            f.HandTurn = new V3(1.6f * Sin(life * 1.55f + 0.7f), 1.3f * Sin(life * 0.8f), 2.2f * Sin(life * 0.65f));
-            f.WristTurn = new V3(3f * Sin(life * 1.2f), 0, 3f * Sin(life * 0.7f));
+            f.HandMove = new V3(0.0015f * Sin(life * 0.9f), 0.003f * Sin(life * 1.55f), 0.0015f * Sin(life * 1.1f));
+            f.HandTurn = new V3(0.6f * Sin(life * 1.55f + 0.7f), 0.5f * Sin(life * 0.8f), 0.8f * Sin(life * 0.65f));
+            f.WristTurn = new V3(1.2f * Sin(life * 1.2f), 0, 1.2f * Sin(life * 0.7f));
             f.CoreScale = 1f + 0.10f * Sin(life * 2.1f);
             float twitch = Math.Max(0f, Sin(life * 0.62f) - 0.93f) / 0.07f;
-            for (int i = 0; i < 5; i++) f.Curl[i] = 0.30f + 0.10f * Sin(life * 1.7f - i * 0.75f) + 0.16f * twitch * Sin(life * 26 + i);
+            for (int i = 0; i < 5; i++) f.Curl[i] = 0.30f + 0.06f * Sin(life * 1.7f - i * 0.75f) + 0.05f * twitch * Sin(life * 26 + i);
 
             switch (mode)
             {
