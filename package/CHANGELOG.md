@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- F (or middle click) uses the Mk 3 special: Singularity, Storm or Discharge. 1 no longer puts your weapon away; G does
+- Thunderbringer: no longer lengthens the grapple. Instead, Impale aimed at an enemy further away charges for a moment, surges you to it as a bolt of lightning and impales it. Up close, you just impale
+- Siege Hammer: twice as many shells (12, 14 and 16), and a crate fills twice as many
+- Siege Hammer discharge: 24,000 damage with all 16 shells instead of 20,000 with 8, a slightly wider cone and 950 m of shrapnel instead of 800 m
+
 ## 0.3.9
 - Thunderbringer: the grip stays below the bottom of the screen, so only the blade shows
 - Voidclaw and Thunderbringer move more naturally: swings carry a little past their end and settle, fingers follow one another, and every weapon breathes at rest and sways when you look around or move
