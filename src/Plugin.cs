@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.8"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.9"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];

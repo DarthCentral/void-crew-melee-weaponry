@@ -61,7 +61,9 @@ namespace VoidMelee
         private GameObject holder;
         private float hiddenAt, tuck, handsUntil;
         private Vector3 home;
-        private Quaternion homeTurn;
+        private Quaternion homeTurn, lastLook;
+        private Vector3 lastSpot, swayMove, swayTurn, swayMoveSpeed, swayTurnSpeed;
+        private bool swayReady;
         private IRig rig;
         private Kind rigKind;
         private int rigMark;
@@ -339,12 +341,14 @@ namespace VoidMelee
             tuck = Kind == Kind.None ? 0f : Mathf.MoveTowards(tuck, Tucked ? 1f : 0f, Time.deltaTime / 0.2f);
             if (tuck >= 1f)
             {
+                swayReady = false;
                 if (holder != null) holder.SetActive(false);
                 hiddenAt = Time.time; // It comes back up the way it went, without being drawn again
                 return;
             }
             if (camera == null)
             {
+                swayReady = false;
                 if (holder != null && holder.activeSelf) { holder.SetActive(false); hiddenAt = Time.time; }
                 return;
             }
@@ -376,9 +380,40 @@ namespace VoidMelee
                 homeTurn = claw ? Quaternion.Euler(-13f, 13f, 0f) : sword ? Quaternion.Euler(-48f, 14f, -12f) : Quaternion.Euler(-4f, 7f, 0f);
             }
             float down = tuck * tuck * (3f - 2f * tuck); // Tucked away means lowered out of view
-            holder.transform.localPosition = home + new Vector3(-0.10f, -0.60f, -0.20f) * down;
-            holder.transform.localRotation = Quaternion.Euler(50f * down, 0f, 0f) * homeTurn;
+            Vector3 at = home;
+            if (Kind == Kind.Thunderbringer)
+            {
+                // There is no hand round the grip, so it stays just below the bottom of the screen and only the blade shows
+                Vector3 top = homeTurn * new Vector3(0f, 0f, 0.16f); // Top of the grip, just under the guard
+                float edge = -(at.z + top.z) * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) - 0.02f;
+                at.y = Mathf.Min(at.y, edge - top.y);
+            }
+            Sway(camera);
+            holder.transform.localPosition = at + swayMove + new Vector3(-0.10f, -0.60f, -0.20f) * down;
+            holder.transform.localRotation = Quaternion.Euler(50f * down, 0f, 0f) * Quaternion.Euler(swayTurn) * homeTurn;
             if (fresh) Animate(Current.EquipAnimation);
+        }
+
+        /// <summary>The weapon lags a little behind where you look and how you move, then catches up.</summary>
+        private void Sway(Camera camera)
+        {
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            Transform c = camera.transform;
+            Vector3 turnAim = Vector3.zero, moveAim = Vector3.zero;
+            if (swayReady)
+            {
+                Vector3 e = (Quaternion.Inverse(lastLook) * c.rotation).eulerAngles;
+                float pitch = Mathf.DeltaAngle(0f, e.x) / dt, yaw = Mathf.DeltaAngle(0f, e.y) / dt; // Degrees a second
+                turnAim = new Vector3(Mathf.Clamp(-pitch * 0.02f, -6f, 6f), Mathf.Clamp(-yaw * 0.025f, -7f, 7f), Mathf.Clamp(yaw * 0.02f, -5f, 5f));
+                Vector3 speed = c.InverseTransformDirection(c.position - lastSpot) / dt;
+                moveAim = Vector3.ClampMagnitude(-speed * 0.003f, 0.035f); // A warp or lunge only pulls it back so far
+            }
+            else { swayMove = swayTurn = swayMoveSpeed = swayTurnSpeed = Vector3.zero; }
+            lastLook = c.rotation;
+            lastSpot = c.position;
+            swayReady = true;
+            Spring.Step(ref swayTurn, ref swayTurnSpeed, turnAim, 11f, 0.55f, dt);
+            Spring.Step(ref swayMove, ref swayMoveSpeed, moveAim, 9f, 0.6f, dt);
         }
 
         private void OnGUI()

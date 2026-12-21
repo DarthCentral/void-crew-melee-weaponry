@@ -61,6 +61,35 @@ namespace VoidMelee
         }
     }
 
+    /// <summary>
+    /// A spring that chases a target. It overshoots a little and settles, like an arm with weight,
+    /// where a plain blend would arrive in a straight, machine-like way.
+    /// </summary>
+    internal static class Spring
+    {
+        internal static void Step(ref Vector3 value, ref Vector3 speed, Vector3 target, float omega, float zeta, float dt)
+        {
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 16);
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                speed += (omega * omega * (target - value) - 2f * zeta * omega * speed) * h;
+                value += speed * h;
+            }
+        }
+
+        internal static void Step(ref float value, ref float speed, float target, float omega, float zeta, float dt)
+        {
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 16);
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                speed += (omega * omega * (target - value) - 2f * zeta * omega * speed) * h;
+                value += speed * h;
+            }
+        }
+    }
+
     /// <summary>Animates the Thunderbringer and the Siege Hammer.</summary>
     public class PoseRig : MonoBehaviour, IRig
     {
@@ -73,11 +102,11 @@ namespace VoidMelee
         private readonly Dictionary<string, Joint> joints = new Dictionary<string, Joint>();
         private readonly List<(Renderer renderer, int slot)> glows = new List<(Renderer, int)>();
         private MaterialPropertyBlock block;
-        private Vector3 restPosition, move, turn;
+        private Vector3 restPosition, move, turn, moveSpeed, turnSpeed;
         private Quaternion restRotation;
         private float modeStart, life, nextFidget, glow = 1f;
         private byte mode;
-        private bool ready;
+        private bool ready, primed;
 
         private float Duration(byte m) => Weapon == Kind.Thunderbringer ? ThunderbringerPose.Duration((SwordMode)m) : SiegeHammerPose.Duration((HammerMode)m);
         private byte Fidget => Weapon == Kind.Thunderbringer ? (byte)SwordMode.Fidget : (byte)HammerMode.Fidget;
@@ -87,6 +116,7 @@ namespace VoidMelee
             if (mode == next && Duration(next) == 0f) return;
             mode = next;
             modeStart = Time.time;
+            if (next == 1) primed = false; // Drawing the weapon starts where its animation starts, without swinging there first
         }
 
         private void Setup()
@@ -120,8 +150,15 @@ namespace VoidMelee
 
             WeaponFrame frame = Weapon == Kind.Thunderbringer ? ThunderbringerPose.Evaluate((SwordMode)mode, t, life) : SiegeHammerPose.Evaluate((HammerMode)mode, t, life);
             float blend = 1f - Mathf.Exp(-(length > 0f ? 45f : 16f) * dt);
-            move = Vector3.Lerp(move, Look.U(frame.Move), blend);
-            turn = Vector3.Lerp(turn, Look.U(frame.Turn), blend);
+            // Slow breathing on top of the pose
+            Vector3 breathMove = new Vector3(0.002f * Mathf.Sin(life * 0.7f), 0.005f * Mathf.Sin(life * 1.6f), 0.003f * Mathf.Sin(life * 0.8f + 1f));
+            Vector3 breathTurn = new Vector3(1.1f * Mathf.Sin(life * 1.6f + 0.5f), 0.6f * Mathf.Sin(life * 0.55f), 0.8f * Mathf.Sin(life * 0.7f));
+            Vector3 aimMove = Look.U(frame.Move) + breathMove, aimTurn = Look.U(frame.Turn) + breathTurn;
+            if (!primed) { move = aimMove; turn = aimTurn; moveSpeed = turnSpeed = Vector3.zero; primed = true; }
+            // Quick and springy during a move, loose at rest. The weight carries a swing a little past its end.
+            float omega = mode != 0 ? 30f : 14f;
+            Spring.Step(ref move, ref moveSpeed, aimMove, omega, 0.62f, dt);
+            Spring.Step(ref turn, ref turnSpeed, aimTurn, omega * 0.9f, 0.55f, dt);
             glow = Mathf.Lerp(glow, frame.Glow, blend);
 
             if (FirstPerson)
