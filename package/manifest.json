@@ -1,0 +1,10 @@
+{
+  "name": "VoidMelee",
+  "version_number": "0.3.0",
+  "website_url": "https://github.com/DarthCentral/void-crew-melee-weaponry",
+  "description": "Melee weapons for fighting outside the ship: Voidclaw, Thunderbringer and Siege Hammer, with suit upgrades and relics.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305",
+    "NihilityShift-VoidManager-1.2.11"
+  ]
+}
