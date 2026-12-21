@@ -209,6 +209,9 @@ namespace VoidMelee.Model
                     break;
                 }
             }
+            // Written for the right side, mirrored for the left hand
+            f.Move *= new V3(-1, 1, 1);
+            f.Turn *= new V3(1, -1, -1);
             f.Parts["HalfL"] = new PartPose(new V3(-open, 0, 0), new V3(0, -open * 110, 0));
             f.Parts["HalfR"] = new PartPose(new V3(open, 0, 0), new V3(0, open * 110, 0));
             f.Parts["Halo"] = new PartPose(new V3(0, 0, haloSlide), new V3(0, 0, haloSpin));

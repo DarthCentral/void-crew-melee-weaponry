@@ -11,6 +11,7 @@ namespace VoidMelee.Model
         public static V3 operator +(V3 a, V3 b) => new V3(a.x + b.x, a.y + b.y, a.z + b.z);
         public static V3 operator -(V3 a, V3 b) => new V3(a.x - b.x, a.y - b.y, a.z - b.z);
         public static V3 operator *(V3 a, float s) => new V3(a.x * s, a.y * s, a.z * s);
+        public static V3 operator *(V3 a, V3 b) => new V3(a.x * b.x, a.y * b.y, a.z * b.z);
         public float Length => (float)Math.Sqrt(x * x + y * y + z * z);
         public V3 Unit { get { float l = Length; return l < 1e-9f ? new V3(0, 1, 0) : this * (1f / l); } }
         public static float Dot(V3 a, V3 b) => a.x * b.x + a.y * b.y + a.z * b.z;

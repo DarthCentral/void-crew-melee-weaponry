@@ -244,6 +244,9 @@ namespace VoidMelee.Model
                     break;
                 }
             }
+            // Written for the right side, mirrored for the left hand
+            f.Move *= new V3(-1, 1, 1);
+            f.Turn *= new V3(1, -1, -1);
             f.Parts["Head"] = new PartPose(new V3(0, 0, ram), default);
             f.Parts["Drum"] = new PartPose(default, new V3(0, 0, drum));
             f.Parts["FlapL"] = new PartPose(default, new V3(0, 0, flaps));

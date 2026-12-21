@@ -145,6 +145,11 @@ namespace VoidMelee.Model
                     break;
                 }
             }
+            // The moves above are written for the right side. The weapon is on the left hand, so they are mirrored.
+            // When the palm turns up, the roll stays: a left wrist only turns that far in this direction.
+            bool palmUp = mode == ClawMode.Warp || mode == ClawMode.Kill || mode == ClawMode.Banish || mode == ClawMode.BanishFire || mode == ClawMode.Fidget;
+            f.HandMove *= new V3(-1, 1, 1);
+            f.HandTurn *= new V3(1, -1, palmUp ? 1 : -1);
             return f;
         }
 
