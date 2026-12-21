@@ -97,10 +97,10 @@ namespace VoidMelee
         // ---- Stops the mouse buttons from throwing what you carry while a weapon is out
 
         [HarmonyPatch(typeof(CarryableInteract), "StartThrow")]
-        internal static class ThrowStart { private static bool Prefix() => !Arsenal.Active; }
+        internal static class ThrowStart { internal static bool Blocked; private static bool Prefix() => !(Blocked = Arsenal.Ready); }
 
         [HarmonyPatch(typeof(CarryableInteract), "EndThrow")]
-        internal static class ThrowEnd { private static bool Prefix() => !Arsenal.Active; }
+        internal static class ThrowEnd { private static bool Prefix() => !ThrowStart.Blocked; } // Never ends a throw that did not start
 
         [HarmonyPatch(typeof(CarryableInteract), "StartCarryableInteraction", typeof(InputAction.CallbackContext))]
         internal static class Interact
@@ -111,7 +111,7 @@ namespace VoidMelee
                 // Using a crate of heavy caliber with a hammer that is not full loads it instead of picking it up
                 if (Arsenal.Instance != null && Arsenal.Instance.Hammer.Reload(player, false)) return false;
                 // With a weapon out, clicks are attacks unless you look at something you can take
-                return !Arsenal.Active || (player != null && player.RaycastHandler != null && player.RaycastHandler.Current != null);
+                return !Arsenal.Ready || (player != null && player.RaycastHandler != null && player.RaycastHandler.Current != null);
             }
         }
 

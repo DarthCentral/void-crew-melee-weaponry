@@ -39,6 +39,10 @@ namespace VoidMelee
         internal static int Mark { get; private set; }
         /// <summary>True while the weapon can be used: equipped, alive and in space. Inside a ship you only hold it.</summary>
         internal static bool Active { get; private set; }
+        /// <summary>True while your hands are busy, so the weapon is out of the way.</summary>
+        internal static bool Tucked { get; private set; }
+        /// <summary>True while clicks are attacks.</summary>
+        internal static bool Ready => Active && !Tucked;
 
         internal readonly HammerController Hammer = new HammerController();
         private Weapon[] weapons;
@@ -55,7 +59,9 @@ namespace VoidMelee
         private float nextShare;
 
         private GameObject holder;
-        private float hiddenAt;
+        private float hiddenAt, tuck, handsUntil;
+        private Vector3 home;
+        private Quaternion homeTurn;
         private IRig rig;
         private Kind rigKind;
         private int rigMark;
@@ -91,6 +97,24 @@ namespace VoidMelee
 
         private static bool CanShow(LocalPlayer player) =>
             !player.IsDead && !player.IsInTerminal && (player.InteractionState == null || (player.InteractionState.ActiveModes & Hidden) == 0);
+
+        // The button, lever or repair that you are holding
+        private static readonly System.Reflection.FieldInfo pressing = HarmonyLib.AccessTools.Field(typeof(EnvironmentInteract), "currentInteractable");
+
+        /// <summary>Whether you carry, press, repair, solve or wave at something. The weapon would look like a third hand.</summary>
+        private bool HandsBusy(LocalPlayer player)
+        {
+            if (Kind == Kind.None) { handsUntil = 0f; return false; }
+            bool now = player.Payload != null || (player.InteractionState != null && (player.InteractionState.ActiveModes & InteractionMode.Cryptic) != 0);
+            if (!now && player.Locomotion != null)
+            {
+                EnvironmentInteract press = player.Locomotion.GetAbility<EnvironmentInteract>();
+                ExpressEmote emote = player.Locomotion.GetAbility<ExpressEmote>();
+                now = (press != null && pressing != null && pressing.GetValue(press) as UnityEngine.Object != null) || (emote != null && emote.IsActive);
+            }
+            if (now) handsUntil = Time.time + 0.35f; // Your hands need a moment to get out of view too
+            return Time.time < handsUntil;
+        }
 
         private static string Title(Kind kind) => kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString();
 
@@ -130,7 +154,7 @@ namespace VoidMelee
             }
             Implants.Tick(player);
             Body.Tick(player);
-            if (player == null) { Active = false; UpdateView(null); return; }
+            if (player == null) { Active = Tucked = false; UpdateView(null); return; }
             if (player.IsDead && Kind != Kind.None) PutAway(player, false);
 
             // The cursor is free whenever a menu, terminal or the chat is open.
@@ -138,19 +162,21 @@ namespace VoidMelee
             UpdateEquipping(player, canUse);
 
             Active = Kind != Kind.None && StayedInSpace(player);
+            Tucked = HandsBusy(player);
             Camera camera = Camera.main;
             UpdateView(Kind != Kind.None && CanShow(player) ? camera : null);
             foreach (Weapon weapon in weapons) weapon.Always(player);
             if (canUse && Kind == Kind.SiegeHammer && BepInEx.UnityInput.Current.GetKeyDown(Plugin.ReloadKey.Value)) Hammer.Reload(player, true);
 
-            if (!Active)
+            if (!Ready)
             {
                 Current?.Cancel(player);
                 // Only when the click was not meant for something else
                 Mouse click = Mouse.current;
-                if (Kind != Kind.None && canUse && CanShow(player) && click != null && player.Payload == null && (player.RaycastHandler == null || player.RaycastHandler.Current == null)
+                if (!Active && !Tucked && Kind != Kind.None && canUse && CanShow(player) && click != null && player.Payload == null && (player.RaycastHandler == null || player.RaycastHandler.Current == null)
                     && (click.leftButton.wasPressedThisFrame || click.rightButton.wasPressedThisFrame || click.middleButton.wasPressedThisFrame))
                     Notice($"You can't use the {Title(Kind)} inside a ship");
+                if (Active && canUse && player.Payload != null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.DropKey.Value)) player.ReleaseCarryable();
                 return;
             }
             if (camera == null) return;
@@ -165,7 +191,6 @@ namespace VoidMelee
                 buttons.LeftHeld = mouse.leftButton.isPressed && !overItem;
                 buttons.Right = mouse.rightButton.wasPressedThisFrame;
                 buttons.Middle = mouse.middleButton.wasPressedThisFrame;
-                if (player.Payload != null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.DropKey.Value)) player.ReleaseCarryable();
             }
             Current.Tick(player, camera, buttons);
         }
@@ -310,6 +335,13 @@ namespace VoidMelee
 
         private void UpdateView(Camera camera)
         {
+            tuck = Kind == Kind.None ? 0f : Mathf.MoveTowards(tuck, Tucked ? 1f : 0f, Time.deltaTime / 0.2f);
+            if (tuck >= 1f)
+            {
+                if (holder != null) holder.SetActive(false);
+                hiddenAt = Time.time; // It comes back up the way it went, without being drawn again
+                return;
+            }
             if (camera == null)
             {
                 if (holder != null && holder.activeSelf) { holder.SetActive(false); hiddenAt = Time.time; }
@@ -339,9 +371,12 @@ namespace VoidMelee
             {
                 holder.transform.SetParent(camera.transform, false);
                 bool claw = Kind == Kind.Voidclaw, sword = Kind == Kind.Thunderbringer;
-                holder.transform.localPosition = claw ? new Vector3(-0.23f, -0.17f, 0.56f) : sword ? new Vector3(-0.27f, -0.27f, 0.50f) : new Vector3(-0.27f, -0.23f, 0.55f);
-                holder.transform.localRotation = claw ? Quaternion.Euler(-13f, 13f, 0f) : sword ? Quaternion.Euler(-48f, 14f, -12f) : Quaternion.Euler(-4f, 7f, 0f);
+                home = claw ? new Vector3(-0.23f, -0.17f, 0.56f) : sword ? new Vector3(-0.27f, -0.27f, 0.50f) : new Vector3(-0.27f, -0.23f, 0.55f);
+                homeTurn = claw ? Quaternion.Euler(-13f, 13f, 0f) : sword ? Quaternion.Euler(-48f, 14f, -12f) : Quaternion.Euler(-4f, 7f, 0f);
             }
+            float down = tuck * tuck * (3f - 2f * tuck); // Tucked away means lowered out of view
+            holder.transform.localPosition = home + new Vector3(-0.10f, -0.60f, -0.20f) * down;
+            holder.transform.localRotation = Quaternion.Euler(50f * down, 0f, 0f) * homeTurn;
             if (fresh) Animate(Current.EquipAnimation);
         }
 
@@ -360,7 +395,7 @@ namespace VoidMelee
             {
                 Current.Draw(camera, style, s);
                 style.normal.textColor = color;
-                GUI.Label(new Rect(0, Screen.height - 150 * s, Screen.width, 60 * s), Current.Status(), style);
+                GUI.Label(new Rect(0, Screen.height - 150 * s, Screen.width, 60 * s), Tucked ? Title(Kind) + " tucked away while you use your hands" : Current.Status(), style);
             }
             string hint = Time.time < noticeEnd ? notice : null;
             if (hint == null && !busy && player.Payload != null && Items.IsImplant(player.Payload, out _)) hint = $"{Plugin.EquipKey.Value.ToString().Replace("Alpha", "")}: install";
@@ -447,7 +482,7 @@ namespace VoidMelee
             {
                 Shown shown = entry.Value;
                 CG.Game.Player.Player person = ClientGame.Current.GetPlayerCharacterByActorNumber(entry.Key);
-                bool visible = person != null && !person.IsDead;
+                bool visible = person != null && !person.IsDead && person.Payload == null; // Hands full: tucked away
                 if (shown.Model != null && shown.Model.activeSelf != visible) shown.Model.SetActive(visible);
                 if (!visible) continue;
                 if (shown.Model == null)
