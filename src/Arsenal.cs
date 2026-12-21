@@ -1,3 +1,4 @@
+using CG.Client.Player.Interactions;
 using CG.Game;
 using CG.Game.Player;
 using CG.Objects;
@@ -19,6 +20,8 @@ namespace VoidMelee
     {
         protected Arsenal Arsenal => Arsenal.Instance;
         internal abstract byte EquipAnimation { get; }
+        /// <summary>True while the weapon itself moves you. It then stays out, whatever you pass on the way.</summary>
+        internal virtual bool Moving => false;
         internal abstract void Tick(LocalPlayer player, Camera camera, Buttons buttons);
         internal virtual void Always(LocalPlayer player) { }
         internal virtual void Late(LocalPlayer player) { }
@@ -34,7 +37,7 @@ namespace VoidMelee
         internal static Arsenal Instance;
         internal static Kind Kind { get; private set; }
         internal static int Mark { get; private set; }
-        /// <summary>True while the weapon is out: equipped, alive and in space.</summary>
+        /// <summary>True while the weapon can be used: equipped, alive and in space. Inside a ship you only hold it.</summary>
         internal static bool Active { get; private set; }
 
         internal readonly HammerController Hammer = new HammerController();
@@ -52,6 +55,7 @@ namespace VoidMelee
         private float nextShare;
 
         private GameObject holder;
+        private float hiddenAt;
         private IRig rig;
         private Kind rigKind;
         private int rigMark;
@@ -65,7 +69,30 @@ namespace VoidMelee
             weapons = new Weapon[] { new ClawController(), new SwordController(), Hammer };
         }
 
-        internal static bool InSpace(LocalPlayer player) => player != null && !player.IsDead && player.Locomotion != null && player.Locomotion.ZonedSpacePlatform == null;
+        internal static bool InSpace(CG.Game.Player.Player person) => person != null && !person.IsDead && person.Locomotion != null && person.Locomotion.ZonedSpacePlatform == null;
+
+        private const float Settle = 0.3f;
+        private bool outside;
+        private float changeAt;
+
+        /// <summary>Whether you are out in space. Near an airlock or a hull the game changes its mind from frame to frame, so a change only counts once it lasts.</summary>
+        private bool StayedInSpace(LocalPlayer player)
+        {
+            if (player.IsDead || player.Locomotion == null) return outside = false;
+            bool now = player.Locomotion.ZonedSpacePlatform == null;
+            if (now == outside || (outside && Current != null && Current.Moving)) changeAt = Time.time + Settle;
+            else if (Time.time >= changeAt) outside = now;
+            return outside;
+        }
+
+        // In these the weapon would be in the way of what you look at
+        private const InteractionMode Hidden = InteractionMode.TerminalScreen | InteractionMode.ControllingShip | InteractionMode.Seated | InteractionMode.SeatedFreeLook
+            | InteractionMode.ControllingTurret | InteractionMode.InCloneTube | InteractionMode.ShipThirdPerson | InteractionMode.UsingPeriscope | InteractionMode.WaitingForRespawn;
+
+        private static bool CanShow(LocalPlayer player) =>
+            !player.IsDead && !player.IsInTerminal && (player.InteractionState == null || (player.InteractionState.ActiveModes & Hidden) == 0);
+
+        private static string Title(Kind kind) => kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString();
 
         internal void Notice(string text) { notice = text; noticeEnd = Time.time + 3f; }
 
@@ -110,20 +137,30 @@ namespace VoidMelee
             bool canUse = Cursor.lockState == CursorLockMode.Locked && !player.IsInTerminal && !player.IsDead;
             UpdateEquipping(player, canUse);
 
-            Active = Kind != Kind.None && InSpace(player);
+            Active = Kind != Kind.None && StayedInSpace(player);
             Camera camera = Camera.main;
-            UpdateView(Active ? camera : null);
+            UpdateView(Kind != Kind.None && CanShow(player) ? camera : null);
             foreach (Weapon weapon in weapons) weapon.Always(player);
             if (canUse && Kind == Kind.SiegeHammer && BepInEx.UnityInput.Current.GetKeyDown(Plugin.ReloadKey.Value)) Hammer.Reload(player, true);
 
-            if (!Active) { Current?.Cancel(player); return; }
+            if (!Active)
+            {
+                Current?.Cancel(player);
+                // Only when the click was not meant for something else
+                Mouse click = Mouse.current;
+                if (Kind != Kind.None && canUse && CanShow(player) && click != null && player.Payload == null && (player.RaycastHandler == null || player.RaycastHandler.Current == null)
+                    && (click.leftButton.wasPressedThisFrame || click.rightButton.wasPressedThisFrame || click.middleButton.wasPressedThisFrame))
+                    Notice($"You can't use the {Title(Kind)} inside a ship");
+                return;
+            }
             if (camera == null) return;
             var buttons = new Buttons();
             Mouse mouse = Mouse.current;
             if (canUse && mouse != null)
             {
-                // Looking at something you can pick up: the click belongs to that
-                bool overItem = player.RaycastHandler != null && player.RaycastHandler.Current != null;
+                // Looking at something you can pick up: the click belongs to that. Anything else you look at does not stop an attack.
+                var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
+                bool overItem = seen != null && seen.GetComponentInParent<CarryableObject>() != null;
                 buttons.LeftHeld = mouse.leftButton.isPressed && !overItem;
                 buttons.Right = mouse.rightButton.wasPressedThisFrame;
                 buttons.Middle = mouse.middleButton.wasPressedThisFrame;
@@ -268,7 +305,7 @@ namespace VoidMelee
         {
             if (camera == null)
             {
-                if (holder != null) holder.SetActive(false);
+                if (holder != null && holder.activeSelf) { holder.SetActive(false); hiddenAt = Time.time; }
                 return;
             }
             bool fresh = false;
@@ -285,7 +322,11 @@ namespace VoidMelee
                 foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 fresh = true;
             }
-            if (!holder.activeSelf) { holder.SetActive(true); fresh = true; }
+            if (!holder.activeSelf)
+            {
+                holder.SetActive(true);
+                if (Time.time > hiddenAt + 1f) fresh = true; // Not after a blink, or you would keep drawing it
+            }
             if (holder.transform.parent != camera.transform)
             {
                 holder.transform.SetParent(camera.transform, false);

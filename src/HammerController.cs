@@ -17,9 +17,10 @@ namespace VoidMelee
         private Vector3 lungeDirection, lungePosition;
         private int discharging;
 
-        internal static int Capacity(int mark) => Relics.Has(Relic.OverpackedShells) ? (6 + mark) / 2 : 5 + mark;
+        internal static int Capacity(int mark) => Mathf.Max(1, (Relics.Has(Relic.OverpackedShells) ? (6 + mark) / 2 : 5 + mark) - (Relics.Has(Relic.BreachingCharge) ? 2 : 0));
 
         internal override byte EquipAnimation => (byte)HammerMode.Equip;
+        internal override bool Moving => lungeLeft > 0f;
 
         internal override void Tick(LocalPlayer player, Camera camera, Buttons buttons)
         {
@@ -46,8 +47,9 @@ namespace VoidMelee
             }
             else if (buttons.Right)
             {
-                if (Shells == 0) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
-                Shells--;
+                bool free = Relics.Has(Relic.BreachingCharge);
+                if (Shells == 0 && !free) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
+                if (!free) Shells--;
                 Begin(player, HammerMode.Launch);
                 Lunge(player, eye.forward);
             }
@@ -81,7 +83,7 @@ namespace VoidMelee
         {
             lungeDirection = direction.normalized;
             lungePosition = player.transform.position;
-            lungeLeft = Plugin.LungeDistance.Value;
+            lungeLeft = Plugin.LungeDistance.Value * (Relics.Has(Relic.BreachingCharge) ? 1.5f : 1f);
             Body.Hold(player);
             ClawNet.ToHost(ClawOp.LungeBlast, Arsenal.Mark, lungePosition, -lungeDirection);
         }

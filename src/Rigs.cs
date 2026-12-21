@@ -15,6 +15,13 @@ namespace VoidMelee
 
     internal static class Rigs
     {
+        /// <summary>Weapons only fidget while they lie around. In someone's hand it is distracting.</summary>
+        internal static bool Held(Component rig)
+        {
+            var item = rig.GetComponentInParent<CG.Objects.CarryableObject>();
+            return item == null || item.IsBeingCarried;
+        }
+
         internal static List<Part> Parts(Kind kind, int mark) =>
             kind == Kind.Voidclaw ? VoidclawModel.Build(mark) : kind == Kind.Thunderbringer ? ThunderbringerModel.Build(mark) : SiegeHammerModel.Build(mark);
 
@@ -106,7 +113,7 @@ namespace VoidMelee
             life += dt;
             if (length > 0f && t > length) { mode = 0; modeStart = Time.time; t = 0f; length = 0f; }
             if (mode != 0) nextFidget = life + UnityEngine.Random.Range(10f, 20f);
-            else if (life > nextFidget) { Play(Fidget); t = 0f; length = Duration(mode); }
+            else if (life > nextFidget && !Rigs.Held(this)) { Play(Fidget); t = 0f; length = Duration(mode); }
 
             WeaponFrame frame = Weapon == Kind.Thunderbringer ? ThunderbringerPose.Evaluate((SwordMode)mode, t, life) : SiegeHammerPose.Evaluate((HammerMode)mode, t, life);
             float blend = 1f - Mathf.Exp(-(length > 0f ? 45f : 16f) * dt);

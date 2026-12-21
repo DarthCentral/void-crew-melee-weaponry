@@ -16,7 +16,7 @@ namespace VoidMelee
 {
     public enum Kind : byte { None, Voidclaw, Thunderbringer, SiegeHammer }
     public enum Implant { Health, Oxygen, Thrusters, Servo }
-    public enum Relic { VoidPact, BloodPrice, StormConduit, OverpackedShells, EventHorizon }
+    public enum Relic { VoidPact, BloodPrice, StormConduit, OverpackedShells, EventHorizon, PhaseAnchor, LeechHeart, ForkedLightning, GroundingRod, BreachingCharge, Shatterpoint }
 
     /// <summary>Adds everything as real items: found as loot, carried by hand and built at the fabricator.</summary>
     internal static class Items
@@ -26,7 +26,7 @@ namespace VoidMelee
         // These must never change, or saved items would be lost.
         private const string Prefix = "7c1f5b0e9a3d4e62b8d1a0c47e5f90";
         private static readonly Entry[,] weapons = new Entry[3, 3];
-        private static readonly Entry[] implants = new Entry[4], relics = new Entry[5];
+        private static readonly Entry[] implants = new Entry[4], relics = new Entry[Enum.GetValues(typeof(Relic)).Length];
         private static readonly List<Entry> all = new List<Entry>();
 
         static Items()
@@ -51,6 +51,16 @@ namespace VoidMelee
         internal static bool Loaded => all.TrueForAll(e => e.Added);
 
         internal static GUIDUnion Guid(Kind kind, int mark) => weapons[(int)kind - 1, mark - 1].Guid;
+        /// <summary>For enemies. Better marks are rarer.</summary>
+        internal static GUIDUnion RandomWeapon(out string name)
+        {
+            var kind = (Kind)UnityEngine.Random.Range(1, 4);
+            float roll = UnityEngine.Random.value;
+            int mark = roll < 0.60f ? 1 : roll < 0.90f ? 2 : 3;
+            name = kind + "Mk" + mark;
+            return Guid(kind, mark);
+        }
+
         internal static GUIDUnion Guid(Implant implant) => implants[(int)implant].Guid;
 
         internal static bool IsWeapon(CarryableObject item, out Kind kind, out int mark)
@@ -185,7 +195,7 @@ namespace VoidMelee
                 Cost = cost,
                 RecycleValue = cost / 2,
                 RequiredFabricatorLevel = 0,
-                AvailableInGameModes = 0, // No free blueprint. The host unlocks it once one has been found.
+                AvailableInGameModes = 0, // Adding it to the game's own list can hide every other blueprint. The host unlocks it instead (ClawHost.Unlock).
                 CanBeRecycled = true
             };
         }
@@ -217,7 +227,7 @@ namespace VoidMelee
                     + (mark == 3 ? " It also discharges again and again.\nMiddle click: Storm." : "")
                 : "An arm-mounted hydraulic ram.\nLeft click: punch.\nRight click: lunge (1 shell).\nMiddle click: discharge every shell.\nReload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
-            VoidCrewAsset asset = Describe(root, id, name, text + "\nPick up to equip. 1 puts it away.",
+            VoidCrewAsset asset = Describe(root, id, name, text + "\nPick up to equip. 1 puts it away. It only works out in space.",
                 kind == Kind.Voidclaw ? LoadIcon($"voidclaw{mark}.png") : Icons.Draw(Rigs.Parts(kind, mark)));
 
             var carry = root.AddComponent<CarryableBaseAsset>();

@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.1"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.2"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -27,8 +27,8 @@ namespace VoidMelee
         internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
         internal static ConfigEntry<int> ChainJumps;
         internal static ConfigEntry<float> PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
-        internal static ConfigEntry<float> Glow;
-        internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup;
+        internal static ConfigEntry<float> Glow, DropChance;
+        internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked;
         internal static ConfigEntry<KeyCode> EquipKey, DropKey, ReloadKey;
 
         private int loadAttempts;
@@ -44,11 +44,13 @@ namespace VoidMelee
         private void Awake()
         {
             Log = Logger;
-            int[] cost = { 15, 20, 35 };
+            int[] cost = { 25, 35, 55 }, oldCost = { 15, 20, 35 };
             string[] prefix = { "", "Thunderbringer", "SiegeHammer" }; // The Voidclaw keeps its old names, so old config files still work
             for (int k = 0; k < 3; k++)
                 for (int i = 0; i < 3; i++)
                     Cost[k, i] = Config.Bind("Fabricator", $"{prefix[k]}CostMk{i + 1}", cost[i], "Scrap (alloys) needed. Everyone in the lobby should use the same value.");
+            StartUnlocked = Config.Bind("Fabricator", "WeaponsUnlockedAtStart", true, "Every weapon can be built from the start of a run. The host decides. When off, you have to find one first.");
+            DropChance = Config.Bind("Loot", "EnemyDropChance", 0.04f, "Chance, from 0 to 1, that an enemy that can drop loot also drops one of these weapons. The host decides.");
             ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
 
             const string claw = "Voidclaw", sword = "Thunderbringer", hammer = "Siege Hammer";
@@ -56,7 +58,7 @@ namespace VoidMelee
             BlastDamage = PerMark(claw, "DeathBlastDamage", "Damage of the void explosion when your target dies.", 40f, 60f, 90f);
             WarpRange = Config.Bind(claw, "WarpRange", 1500f, "Metres.");
             WarpAngle = Config.Bind(claw, "WarpAimAngle", 25f, "How far from your crosshair, in degrees, an enemy can be.");
-            WarpCooldown = Config.Bind(claw, "WarpCooldown", 30f, "Seconds.");
+            WarpCooldown = Config.Bind(claw, "WarpCooldown", 12f, "Seconds.");
             BlastRadius = Config.Bind(claw, "DeathBlastRadius", 60f, "Metres.");
             BlastHurtsCrew = Config.Bind(claw, "DeathBlastHurtsCrew", true, "The explosion hurts everything except you, including your ship and crew mates.");
             KillHealth = Config.Bind(claw, "KillHealth", 35f, "Health you get back when your target dies.");
@@ -99,8 +101,19 @@ namespace VoidMelee
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
             DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
 
+            // Config files keep the old defaults. Move those along once, but leave values that someone chose alone.
+            ConfigEntry<int> defaults = Config.Bind("Internal", "Defaults", 0, "Used to update old settings. Leave it as it is.");
+            if (defaults.Value < 1)
+            {
+                for (int k = 0; k < 3; k++)
+                    for (int i = 0; i < 3; i++)
+                        if (Cost[k, i].Value == oldCost[i]) Cost[k, i].Value = cost[i];
+                if (WarpCooldown.Value == 30f) WarpCooldown.Value = 12f;
+                defaults.Value = 1;
+            }
+
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
-                typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip) })
+                typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip), typeof(Patches.EnemyDrop) })
             {
                 // One at a time, so that one broken by a game update does not stop the others.
                 try { Harmony.CreateAndPatchAll(patch, Guid); }

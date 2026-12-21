@@ -87,25 +87,35 @@ namespace VoidMelee
     /// <summary>Relics work while they sit in the ship's relic shrine. Each one is a trade.</summary>
     internal static class Relics
     {
-        private static readonly bool[] active = new bool[5];
+        private static readonly bool[] active = new bool[Enum.GetValues(typeof(Relic)).Length];
         private static float nextCheck;
 
         internal static string Name(Relic r) =>
-            r == Relic.VoidPact ? "Void Pact" : r == Relic.BloodPrice ? "Blood Price" : r == Relic.StormConduit ? "Storm Conduit" : r == Relic.OverpackedShells ? "Overpacked Shells" : "Event Horizon";
+            r == Relic.VoidPact ? "Void Pact" : r == Relic.BloodPrice ? "Blood Price" : r == Relic.StormConduit ? "Storm Conduit" : r == Relic.OverpackedShells ? "Overpacked Shells" : r == Relic.EventHorizon ? "Event Horizon"
+            : r == Relic.PhaseAnchor ? "Phase Anchor" : r == Relic.LeechHeart ? "Leech Heart" : r == Relic.ForkedLightning ? "Forked Lightning" : r == Relic.GroundingRod ? "Grounding Rod"
+            : r == Relic.BreachingCharge ? "Breaching Charge" : "Shatterpoint";
 
         internal static string Text(Relic r) =>
             r == Relic.VoidPact ? "Voidclaw damage +60%.\nIts kills no longer restore health or oxygen.\nShip shields -15%."
             : r == Relic.BloodPrice ? "Damage of all Void Melee weapons +75%.\nEvery attack costs 3 health.\nShip weapon damage -5%."
             : r == Relic.StormConduit ? "Thunderbringer damage +40%.\nImpale takes 50% longer to recharge.\nJump charge speed -10%."
             : r == Relic.OverpackedShells ? "Siege Hammer damage +60%.\nIt holds half as many shells.\nEngine power -10%."
-            : "Singularities grow 50% larger and reach further.\nThey hurt your ship four times as much.\nShield recharge speed -10%.";
+            : r == Relic.EventHorizon ? "Singularities grow 50% larger and reach further.\nThey hurt your ship four times as much.\nShield recharge speed -10%."
+            : r == Relic.PhaseAnchor ? "Voidclaw warps recharge twice as fast.\nVoidclaw damage -20%.\nJump charge speed -10%."
+            : r == Relic.LeechHeart ? "Voidclaw kills restore twice as much, and you heal while latched on.\nWarp range -30%.\nShield recharge speed -10%."
+            : r == Relic.ForkedLightning ? "Thunderbringer slashes chain twice as often, to 2 more enemies.\nThunderbringer damage -15%.\nEngine power -10%."
+            : r == Relic.GroundingRod ? "Impaled ships discharge with a Thunderbringer of any mark, and more often.\nThey are shut down for a third less time.\nShip shields -10%."
+            : r == Relic.BreachingCharge ? "Siege Hammer lunges use no shells and go 50% further.\nIt holds 2 fewer shells.\nShip weapon damage -5%."
+            : "Impaled and shattered ships take another 50% damage from everything.\nDamage of all Void Melee weapons -10%.\nShip shields -15%.";
 
         /// <summary>What a relic costs the ship, as the game's own kind of stat change.</summary>
         internal static List<StatMod> ShipCost(Relic r)
         {
-            StatType stat = r == Relic.VoidPact ? StatType.ShieldMaxHitPoints : r == Relic.BloodPrice ? StatType.Damage : r == Relic.StormConduit ? StatType.JumpChargeSpeed
-                : r == Relic.OverpackedShells ? StatType.EnginePower : StatType.ShieldRechargeSpeed;
-            float amount = r == Relic.VoidPact ? -0.15f : r == Relic.BloodPrice ? -0.05f : -0.10f;
+            StatType stat = r == Relic.VoidPact || r == Relic.GroundingRod || r == Relic.Shatterpoint ? StatType.ShieldMaxHitPoints
+                : r == Relic.BloodPrice || r == Relic.BreachingCharge ? StatType.Damage
+                : r == Relic.StormConduit || r == Relic.PhaseAnchor ? StatType.JumpChargeSpeed
+                : r == Relic.OverpackedShells || r == Relic.ForkedLightning ? StatType.EnginePower : StatType.ShieldRechargeSpeed;
+            float amount = r == Relic.VoidPact || r == Relic.Shatterpoint ? -0.15f : stat == StatType.Damage ? -0.05f : -0.10f;
             return new List<StatMod> { new StatMod(new FloatModifier(amount, ModifierType.AdditiveMultiplier), stat.Id) };
         }
 
@@ -129,6 +139,9 @@ namespace VoidMelee
             if (kind == Kind.Voidclaw && Has(Relic.VoidPact)) power *= 1.6f;
             if (kind == Kind.Thunderbringer && Has(Relic.StormConduit)) power *= 1.4f;
             if (kind == Kind.SiegeHammer && Has(Relic.OverpackedShells)) power *= 1.6f;
+            if (kind == Kind.Voidclaw && Has(Relic.PhaseAnchor)) power *= 0.8f;
+            if (kind == Kind.Thunderbringer && Has(Relic.ForkedLightning)) power *= 0.85f;
+            if (Has(Relic.Shatterpoint)) power *= 0.9f;
             return power;
         }
 

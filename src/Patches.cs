@@ -1,6 +1,8 @@
 using CG.Client.Player.Interactions;
 using CG.Game.Player;
 using CG.Space;
+using Gameplay.Loot;
+using ResourceAssets;
 using Client.Player.Interactions;
 using HarmonyLib;
 using System;
@@ -23,7 +25,8 @@ namespace VoidMelee
         {
             if (o == null || shattered.Count + impaled.Count == 0) return 1f;
             int id = o.ViewID;
-            return Mathf.Max(Of(shattered, id, Plugin.ShatterBonus.Value), Of(impaled, id, Plugin.ImpaleBonus.Value));
+            float factor = Mathf.Max(Of(shattered, id, Plugin.ShatterBonus.Value), Of(impaled, id, Plugin.ImpaleBonus.Value));
+            return factor > 1f && Relics.Has(Relic.Shatterpoint) ? factor + 0.5f : factor;
         }
 
         private static float Of(Dictionary<int, float> until, int id, float bonus)
@@ -68,6 +71,22 @@ namespace VoidMelee
                 if (!logged) Plugin.Log.LogWarning("An item tooltip failed and was skipped: " + __exception);
                 logged = true;
                 return null;
+            }
+        }
+
+        // ---- Loot
+
+        /// <summary>The host asks this for every enemy that can drop something. Our weapons are a small extra chance on top.</summary>
+        [HarmonyPatch(typeof(LootManager), "AttemptSpawnLootOnDeath")]
+        internal static class EnemyDrop
+        {
+            private static void Postfix(LootOnDeathDropper __0, ref List<CraftableItemRef> __result)
+            {
+                if (GameSessionManager.InHub || __0 == null || !(__0.GetComponent<OrbitObject>() is SpaceCraft)) return;
+                if (UnityEngine.Random.value >= Plugin.DropChance.Value) return;
+                if (__result == null) __result = new List<CraftableItemRef>();
+                __result.Add(new CraftableItemRef(Items.RandomWeapon(out string name), name));
+                Plugin.Log.LogInfo($"An enemy dropped {name}.");
             }
         }
 
