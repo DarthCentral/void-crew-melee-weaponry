@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+- Fixed the Astral Map: you could not select anything, so you could not jump, when a mission reward was an item from this mod
+- Thunderbringer: slashes have a chance to chain lightning between nearby enemies
+- Impaled ships take 50% more damage from everything and discharge every 3 seconds
+- All weapons are on your left hand
+
 ## 0.3.0
 - Thunderbringer: slash, Impale, Storm, and a 2 km grapple for the Scavenger
 - Siege Hammer: punch, lunge, discharge, and reloading from crates of heavy caliber

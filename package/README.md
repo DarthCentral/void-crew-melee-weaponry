@@ -6,7 +6,7 @@ Melee weapons for Void Crew: the **Voidclaw**, the **Thunderbringer** and the **
 Find weapons and suit upgrades as mission rewards or in wrecks. Finding a weapon unlocks that mark and the next one at the fabricator (15 scrap for Mk 1, 20 for Mk 2, 35 for Mk 3). Finding a suit upgrade unlocks it for 20 scrap. Relics drop where other relics do.
 
 ## Using weapons
-Pick a weapon up to equip it. **1** puts it away again. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. Weapons only come out in space.
+Pick a weapon up to equip it. **1** puts it away again. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. Weapons only come out in space, on your left hand.
 
 ### Voidclaw
 | Control | Action |
@@ -23,8 +23,8 @@ Half energy, half kinetic. While it is equipped, a Scavenger's grapple reaches 2
 
 | Control | Action |
 |---|---|
-| Left click | Slash |
-| Right click | Impale: heavy damage, and the ship cannot move or shoot for 30 seconds (25 second cooldown) |
+| Left click | Slash. Each hit has a 35% chance to chain lightning to up to 4 more enemies, each within 300 m of the last. |
+| Right click | Impale: heavy damage. For 30 seconds the ship cannot move or shoot, takes 50% more damage from everything, and discharges every 3 seconds, hurting itself and up to 3 enemies near it (25 second cooldown). |
 | Middle click (Mk 3) | Storm: red lightning strikes every enemy within 3 km and wipes out swarms (120 second cooldown) |
 
 ### Siege Hammer
