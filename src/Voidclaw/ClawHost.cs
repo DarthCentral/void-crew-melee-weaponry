@@ -202,7 +202,7 @@ namespace VoidMelee.Voidclaw
             {
                 if (!Targets.Hostile(o, wielder)) continue;
                 Vector3 point = Targets.Surface(o, eye, out _), to = point - eye;
-                if (to.magnitude <= reach && (to.magnitude < 2f || Vector3.Angle(forward, to) < angle)) found.Add((o, point));
+                if (to.magnitude <= reach && (to.magnitude < 2f || Vector3.Angle(forward, to) < angle || Vector3.Angle(forward, o.CentralPosition - eye) < angle)) found.Add((o, point));
             }
             return found;
         }
@@ -335,21 +335,17 @@ namespace VoidMelee.Voidclaw
         private static void Push(OrbitObject o, Vector3 direction, float speed) =>
             o.SetFixedDurationVelocity(direction.normalized * speed * Mathf.Clamp(15f / Mathf.Max(1f, o.Radius), 0.1f, 1.5f), 0.7f);
 
-        /// <summary>Every shell of a charged punch adds damage, reach and a wider, stronger shockwave.</summary>
+        /// <summary>The shockwave is a cone in front of you. Every shell of a charged punch adds damage and makes it longer and stronger.</summary>
         private void Punch(CrewMember wielder, int index, Vector3 eye, Vector3 forward, float power, int shells)
         {
-            float damage = Plugin.PunchDamage[index].Value * power * (1f + Plugin.ChargePower.Value * shells), reach = Marks.Range(index + 1), radius = Plugin.ShockwaveRadius.Value * reach * (1f + 0.75f * shells);
+            float damage = Plugin.PunchDamage[index].Value * power * (1f + Plugin.ChargePower.Value * shells), reach = Marks.Range(index + 1), length = Plugin.ShockwaveLength.Value * reach * (1f + 0.75f * shells), angle = Plugin.ConeAngle.Value;
             float share = shells > 0 ? 0.6f : 0.3f;
             (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, (SlashReach + 4f * shells) * reach, 55f), eye);
-            Vector3 centre = struck != null ? point : eye + forward * 6f;
-            ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, radius);
+            ClawNet.ToAll(ClawOp.ConeEffect, eye + forward, forward, length, angle);
             if (struck != null) { Hit(struck, wielder, damage, point, Kinetic()); }
-            foreach (OrbitObject o in Targets.All())
+            foreach ((OrbitObject o, Vector3 at) in Cone(wielder, eye, forward, length, angle))
             {
-                if (!Targets.Hostile(o, wielder)) continue;
-                float distance = Vector3.Distance(centre, Targets.Surface(o, centre, out _));
-                if (distance > radius) continue;
-                if (o != struck) Hit(o, wielder, damage * share * (1f - 0.5f * distance / radius), o.CentralPosition, Kinetic());
+                if (o != struck) Hit(o, wielder, damage * share * (1f - 0.5f * Vector3.Distance(eye, at) / length), at, Kinetic());
                 if (Targets.Alive(o)) Push(o, o.CentralPosition - eye, 60f + 30f * shells);
             }
         }
@@ -357,10 +353,10 @@ namespace VoidMelee.Voidclaw
         private void Discharge(CrewMember wielder, int index, int shells, Vector3 eye, Vector3 forward, float power)
         {
             if (shells == 0 || index < 2) return; // Mk 3 only
-            float each = Plugin.DischargeDamage.Value * power, total = each * shells, reach = Marks.Range(index + 1), length = Plugin.ShrapnelRange.Value * reach;
+            float each = Plugin.DischargeDamage.Value * power, total = each * shells, reach = Marks.Range(index + 1), length = Plugin.ShrapnelRange.Value * reach, angle = Plugin.ConeAngle.Value;
             (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, (SlashReach + 16f) * reach, 55f), eye);
-            ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, 200f);
-            ClawNet.ToAll(ClawOp.ShrapnelEffect, eye + forward, forward, length);
+            ClawNet.ToAll(ClawOp.ConeEffect, eye + forward, forward, length, angle);
+            ClawNet.ToAll(ClawOp.ShrapnelEffect, eye + forward, forward, length, angle);
             if (struck != null)
             {
                 float seconds = Plugin.ShatterSeconds.Value;
@@ -368,7 +364,7 @@ namespace VoidMelee.Voidclaw
                 ClawNet.ToAll(ClawOp.Shatter, struck.ViewID, seconds);
                 Hit(struck, wielder, total, point, Kinetic());
             }
-            foreach ((OrbitObject o, Vector3 at) in Cone(wielder, eye, forward, length, 32f))
+            foreach ((OrbitObject o, Vector3 at) in Cone(wielder, eye, forward, length, angle))
             {
                 if (o == struck) continue;
                 Hit(o, wielder, total * 0.6f * (1f - 0.6f * Vector3.Distance(eye, at) / length), at, Kinetic());

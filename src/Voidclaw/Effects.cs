@@ -95,8 +95,22 @@ namespace VoidMelee.Voidclaw
             Animate(Spikes(at, Mat.Plasma), 0.35f, Vector3.one * size * 0.05f, Vector3.one * size * 0.5f, Vector3.zero, new Vector3(0, 0, 120));
         }
 
+        /// <summary>White-hot waves that run forwards and widen as they go. They fill exactly the cone that gets hit.</summary>
+        internal static void Cone(Vector3 at, Vector3 along, float length, float angle)
+        {
+            Quaternion facing = Quaternion.LookRotation(along);
+            float wide = length * Mathf.Tan(angle * Mathf.Deg2Rad) / 0.94f;
+            for (int i = 0; i < 5; i++)
+            {
+                GameObject wave = Rings(at, facing, Mat.Plasma);
+                Animate(wave, 0.45f + 0.12f * i, Vector3.one * 0.5f, new Vector3(wide, wide, wide * 0.4f), Vector3.zero, new Vector3(0, 0, i % 2 == 0 ? 90 : -90));
+                wave.GetComponent<EffectAnimation>().Travel = along * length;
+            }
+            Animate(Spikes(at, Mat.Plasma), 0.35f, Vector3.one, Vector3.one * Mathf.Min(length * 0.2f, 40f), Vector3.zero, new Vector3(0, 0, 120));
+        }
+
         /// <summary>Cone of hot metal.</summary>
-        internal static void Shrapnel(Vector3 at, Vector3 along, float length)
+        internal static void Shrapnel(Vector3 at, Vector3 along, float length, float angle)
         {
             GameObject cone = Make(ref shards, Mat.Plasma, g =>
             {
@@ -107,7 +121,9 @@ namespace VoidMelee.Voidclaw
                     g.Shard(d * far, d, 0.035f, 0.0022f, 4, 0.3f);
                 }
             }, at, Quaternion.LookRotation(along));
-            Animate(cone, 0.9f, Vector3.one * length * 0.04f, Vector3.one * length, new Vector3(length, length, length) * 1.05f, new Vector3(0, 0, 25));
+            float wide = length * Mathf.Tan(angle * Mathf.Deg2Rad) / 0.6f; // The mesh is 0.6 wide for every 1 of length
+            var size = new Vector3(wide, wide, length);
+            Animate(cone, 0.9f, size * 0.04f, size, size * 1.05f, new Vector3(0, 0, 25));
         }
         private static GameObject Beam(Vector3 at, Quaternion facing) =>
             Make(ref beam, Mat.VoidGlow, g => g.Tube(t => new V3(0, 0, t), (t, a) => 0.5f * (1 + 0.18f * Geo.Sin(5 * a + 40 * t)), 40, 20), at, facing);
@@ -120,15 +136,25 @@ namespace VoidMelee.Voidclaw
     public class EffectAnimation : MonoBehaviour
     {
         public float Life;
-        public Vector3 From, To, End, Spin;
+        public Vector3 From, To, End, Spin, Travel;
         private float age;
+        private Vector3 start;
+
+        private void Awake() => start = transform.position;
 
         private void Update()
         {
             age += Time.deltaTime;
             float t = age / Life;
             if (t >= 1f) { Destroy(gameObject); return; }
-            transform.localScale = t < 0.35f
+            if (Travel != Vector3.zero)
+            {
+                // Moves and widens at the same rate, so it stays inside its cone
+                float done = 1f - (1f - t) * (1f - t);
+                transform.position = start + Travel * done;
+                transform.localScale = Vector3.Lerp(From, To, done);
+            }
+            else transform.localScale = t < 0.35f
                 ? Vector3.Lerp(From, To, 1f - Mathf.Pow(1f - t / 0.35f, 3f))
                 : Vector3.Lerp(To, End, Mathf.Pow((t - 0.35f) / 0.65f, 2f));
             transform.Rotate(Spin * Time.deltaTime, Space.Self);

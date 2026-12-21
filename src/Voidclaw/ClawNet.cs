@@ -20,7 +20,7 @@ namespace VoidMelee.Voidclaw
         // To everyone
         WarpEffect, BlastEffect, SingularityEffect, StormEffect, ShockEffect, ShrapnelEffect,
         Animation, Wield, Consume, Returned, TakeAmmo, Shatter,
-        Impaled, ChainEffect
+        Impaled, ChainEffect, ConeEffect
     }
 
     /// <summary>Messages between players who have the mod, for every weapon.</summary>
@@ -68,7 +68,8 @@ namespace VoidMelee.Voidclaw
                     case ClawOp.SingularityEffect: Singularity.Open((Vector3)a[1], (float)a[2], (bool)a[3]); break;
                     case ClawOp.StormEffect: foreach (Vector3 end in (Vector3[])a[2]) Effects.Bolt((Vector3)a[1], end); break;
                     case ClawOp.ShockEffect: Effects.Shock((Vector3)a[1], (Vector3)a[2], (float)a[3]); break;
-                    case ClawOp.ShrapnelEffect: Effects.Shrapnel((Vector3)a[1], (Vector3)a[2], (float)a[3]); break;
+                    case ClawOp.ShrapnelEffect: Effects.Shrapnel((Vector3)a[1], (Vector3)a[2], (float)a[3], (float)a[4]); break;
+                    case ClawOp.ConeEffect: Effects.Cone((Vector3)a[1], (Vector3)a[2], (float)a[3], (float)a[4]); break;
                     case ClawOp.Animation: CrewWeapons.Play(sender.ActorNumber, (byte)a[1]); break;
                     case ClawOp.Wield:
                         CrewWeapons.Set(sender.ActorNumber, (Kind)(byte)a[1], (int)a[2]);
