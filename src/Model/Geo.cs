@@ -19,7 +19,7 @@ namespace VoidMelee.Model
         public static V3 Lerp(V3 a, V3 b, float t) => a + (b - a) * t;
     }
 
-    public enum Mat { DarkArmor, ClawMetal, Trim, VoidFlesh, VoidGlow, Crimson, Gold, Silver, RedLightning, GunBlack, GunGrey, BareSteel, Plasma }
+    public enum Mat { DarkArmor, ClawMetal, Trim, VoidFlesh, VoidGlow, Crimson, Gold, Silver, RedLightning, GunBlack, GunGrey, BareSteel, Plasma, LifeGlow }
 
     /// <summary>Triangle soup for one material. Faces are wound clockwise seen from outside, as Unity expects.</summary>
     public class Geo
