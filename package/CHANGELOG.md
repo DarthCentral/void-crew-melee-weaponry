@@ -3,7 +3,7 @@
 ## 0.3.1
 - Fixed the Astral Map: you could not select anything, so you could not jump, when a mission reward was an item from this mod
 - Thunderbringer: slashes have a chance to chain lightning between nearby enemies
-- Impaled ships take 50% more damage from everything and discharge every 3 seconds
+- Impaled ships take 50% more damage from everything. With a Mk 3 they also discharge every 3 seconds, hurting themselves and enemies near them
 - All weapons are on your left hand
 
 ## 0.3.0

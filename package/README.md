@@ -24,7 +24,7 @@ Half energy, half kinetic. While it is equipped, a Scavenger's grapple reaches 2
 | Control | Action |
 |---|---|
 | Left click | Slash. Each hit has a 35% chance to chain lightning to up to 4 more enemies, each within 300 m of the last. |
-| Right click | Impale: heavy damage. For 30 seconds the ship cannot move or shoot, takes 50% more damage from everything, and discharges every 3 seconds, hurting itself and up to 3 enemies near it (25 second cooldown). |
+| Right click | Impale: heavy damage. For 30 seconds the ship cannot move or shoot and takes 50% more damage from everything. With a Mk 3 it also discharges every 3 seconds, for 2.5 times the damage of a slash to itself and half that to up to 3 enemies near it (25 second cooldown). |
 | Middle click (Mk 3) | Storm: red lightning strikes every enemy within 3 km and wipes out swarms (120 second cooldown) |
 
 ### Siege Hammer
