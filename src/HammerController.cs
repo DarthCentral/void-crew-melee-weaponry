@@ -178,7 +178,8 @@ namespace VoidMelee
             var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
             AmmoContainer crate = seen != null ? seen.GetComponentInParent<AmmoContainer>() : null;
             if (crate == null && carriedToo) crate = player.Payload as AmmoContainer;
-            if (crate == null || crate.ResourceType != ResourceType.BigAmmo)
+            // The game calls its medium ammo "heavy caliber", so both medium and big ammo count. Small ammo and missiles do not.
+            if (crate == null || (crate.ResourceType != ResourceType.MediumAmmo && crate.ResourceType != ResourceType.BigAmmo))
             {
                 if (carriedToo) Arsenal.Notice("Look at a crate of heavy caliber, or carry one");
                 return false;
