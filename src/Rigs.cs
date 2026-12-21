@@ -10,6 +10,8 @@ namespace VoidMelee
     internal interface IRig
     {
         bool FirstPerson { get; set; }
+        /// <summary>How fast the animations play. Higher marks attack faster.</summary>
+        float Speed { get; set; }
         void Play(byte mode);
     }
 
@@ -66,6 +68,7 @@ namespace VoidMelee
 
         public Kind Weapon;
         public bool FirstPerson { get; set; }
+        public float Speed { get; set; } = 1f;
 
         private readonly Dictionary<string, Joint> joints = new Dictionary<string, Joint>();
         private readonly List<(Renderer renderer, int slot)> glows = new List<(Renderer, int)>();
@@ -109,7 +112,7 @@ namespace VoidMelee
         private void LateUpdate()
         {
             if (!ready) Setup();
-            float dt = Time.deltaTime, t = Time.time - modeStart, length = Duration(mode);
+            float dt = Time.deltaTime, t = (Time.time - modeStart) * Speed, length = Duration(mode);
             life += dt;
             if (length > 0f && t > length) { mode = 0; modeStart = Time.time; t = 0f; length = 0f; }
             if (mode != 0) nextFidget = life + UnityEngine.Random.Range(10f, 20f);

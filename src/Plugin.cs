@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.3"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.4"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -27,9 +27,9 @@ namespace VoidMelee
         internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
         internal static ConfigEntry<int> ChainJumps, ChargeShells;
         internal static ConfigEntry<float> ChargeSeconds, ChargePower, PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
-        internal static ConfigEntry<float> Glow, DropChance;
+        internal static ConfigEntry<float> Glow, DropChance, MarkRange, MarkSpeed, MarkCooldown;
         internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked;
-        internal static ConfigEntry<KeyCode> EquipKey, DropKey, ReloadKey;
+        internal static ConfigEntry<KeyCode> EquipKey, UnequipKey, DropKey, ReloadKey;
 
         private int loadAttempts;
         private float nextLoad;
@@ -52,6 +52,10 @@ namespace VoidMelee
             StartUnlocked = Config.Bind("Fabricator", "WeaponsUnlockedAtStart", true, "Every weapon can be built from the start of a run. The host decides. When off, you have to find one first.");
             DropChance = Config.Bind("Loot", "EnemyDropChance", 0.04f, "Chance, from 0 to 1, that an enemy that can drop loot also drops one of these weapons. The host decides.");
             ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
+
+            MarkRange = Config.Bind("Upgrades", "RangePerMark", 0.2f, "Extra range for every mark above the first. 0.2 means 20% for a Mk 2 and 40% for a Mk 3.");
+            MarkSpeed = Config.Bind("Upgrades", "AttackSpeedPerMark", 0.15f, "Extra attack speed for every mark above the first.");
+            MarkCooldown = Config.Bind("Upgrades", "CooldownPerMark", 0.15f, "How much shorter cooldowns get for every mark above the first.");
 
             const string claw = "Voidclaw", sword = "Thunderbringer", hammer = "Siege Hammer";
             TearDamage = PerMark(claw, "TearDamagePerSecond", "Damage per second when you first latch on. It climbs to triple over 20 seconds, and drained shields are added on top.", 40f, 65f, 100f);
@@ -93,13 +97,14 @@ namespace VoidMelee
             ChargeSeconds = Config.Bind(hammer, "ChargeSecondsPerShell", 0.55f, "How long to hold the button for each shell.");
             ChargePower = Config.Bind(hammer, "ChargeDamagePerShell", 2f, "Extra damage for each shell in a charged punch, in normal punches. 2 means that four shells hit nine times as hard.");
             ShockwaveRadius = Config.Bind(hammer, "ShockwaveRadius", 40f, "Metres.");
-            LungeDistance = Config.Bind(hammer, "LungeDistance", 400f, "Metres.");
+            LungeDistance = Config.Bind(hammer, "LungeDistance", 550f, "Metres.");
             ShrapnelRange = Config.Bind(hammer, "ShrapnelRange", 500f, "Metres.");
             ShatterSeconds = Config.Bind(hammer, "ShatterSeconds", 20f, "How long a shattered ship cannot move and takes extra damage.");
             ShatterBonus = Config.Bind(hammer, "ShatterDamageMultiplier", 1.5f, "Damage that a shattered ship takes from everything.");
 
             Glow = Config.Bind("Look", "GlowStrength", 12f, "Brightness of the glowing parts.");
             EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Puts your weapon away, equips one that you carry, or installs a suit upgrade that you carry.");
+            UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.F, "Also puts your weapon away, unless you look at something that the game's own use key works on.");
             EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
             DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
@@ -114,9 +119,14 @@ namespace VoidMelee
                 if (WarpCooldown.Value == 30f) WarpCooldown.Value = 12f;
                 defaults.Value = 1;
             }
+            if (defaults.Value < 2)
+            {
+                if (LungeDistance.Value == 400f) LungeDistance.Value = 550f;
+                defaults.Value = 2;
+            }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
-                typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip), typeof(Patches.EnemyDrop) })
+                typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip), typeof(Patches.EnemyDrop), typeof(Patches.UsedUpItem) })
             {
                 // One at a time, so that one broken by a game update does not stop the others.
                 try { Harmony.CreateAndPatchAll(patch, Guid); }
@@ -141,6 +151,15 @@ namespace VoidMelee
             try { Items.Load(); }
             catch (Exception e) { Log.LogError($"Could not add the items to the game (try {loadAttempts}): {e}"); }
         }
+    }
+
+    /// <summary>What a higher mark improves besides damage. A Mk 1 has the plain values from the config file.</summary>
+    internal static class Marks
+    {
+        private static int Above(int mark) => Mathf.Clamp(mark, 1, 3) - 1;
+        internal static float Range(int mark) => Mathf.Max(0.1f, 1f + Plugin.MarkRange.Value * Above(mark));
+        internal static float Speed(int mark) => Mathf.Max(0.1f, 1f + Plugin.MarkSpeed.Value * Above(mark));
+        internal static float Cooldown(int mark) => Mathf.Max(0.1f, 1f - Plugin.MarkCooldown.Value * Above(mark));
     }
 
     public class VoidMeleePlugin : VoidPlugin

@@ -15,11 +15,14 @@ namespace VoidMelee
 
         private float nextSlash, nextImpale, nextStorm, busyUntil, impaleAt, stormAt;
         private bool backhand;
+        private static float Speed => Marks.Speed(Arsenal.Mark);
+        private static float GrappleReach => Plugin.GrappleRange.Value * Marks.Range(Arsenal.Mark);
 
         // The Scavenger's grapple, and how it was before
         private ChannelGrapplingHook hook;
         private float oldRange, oldSpeed, oldPull, oldAcceleration, oldTime;
         private float nextHookCheck;
+        private int hookMark;
         private bool loggedHookError;
 
         internal override byte EquipAnimation => (byte)SwordMode.Equip;
@@ -42,18 +45,18 @@ namespace VoidMelee
             if (buttons.Middle && Arsenal.Mark == 3 && Time.time >= nextStorm)
             {
                 nextStorm = Time.time + Plugin.StormCooldown.Value;
-                stormAt = Time.time + StormHit;
+                stormAt = Time.time + StormHit / Speed;
                 Begin(player, SwordMode.Storm);
             }
             else if (buttons.Right && Time.time >= nextImpale)
             {
-                nextImpale = Time.time + Plugin.ImpaleCooldown.Value * (Relics.Has(Relic.StormConduit) ? 1.5f : 1f);
-                impaleAt = Time.time + ImpaleHit;
+                nextImpale = Time.time + Plugin.ImpaleCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.StormConduit) ? 1.5f : 1f);
+                impaleAt = Time.time + ImpaleHit / Speed;
                 Begin(player, SwordMode.Impale);
             }
             else if (buttons.LeftHeld && Time.time >= nextSlash)
             {
-                nextSlash = Time.time + SlashLength;
+                nextSlash = Time.time + SlashLength / Speed;
                 backhand = !backhand;
                 Arsenal.Animate((byte)(backhand ? SwordMode.Slash : SwordMode.SlashBack));
                 Relics.PayInBlood(player);
@@ -63,7 +66,7 @@ namespace VoidMelee
 
         private void Begin(LocalPlayer player, SwordMode mode)
         {
-            busyUntil = Time.time + ThunderbringerPose.Duration(mode);
+            busyUntil = Time.time + ThunderbringerPose.Duration(mode) / Speed;
             Arsenal.Animate((byte)mode);
             Relics.PayInBlood(player);
         }
@@ -77,11 +80,11 @@ namespace VoidMelee
             if (Time.time < nextHookCheck) return;
             nextHookCheck = Time.time + 0.5f;
             bool wanted = Arsenal.Kind == Kind.Thunderbringer;
-            if (wanted == (hook != null)) return;
+            if (wanted == (hook != null) && (!wanted || hookMark == Arsenal.Mark)) return;
             try
             {
+                if (hook != null) Restore(); // Also when you swap to another mark
                 if (wanted) Lengthen(player);
-                else Restore();
             }
             catch (Exception e)
             {
@@ -104,7 +107,8 @@ namespace VoidMelee
             oldPull = t.Field("characterGrappleMaxSpeed").GetValue<float>();
             oldAcceleration = t.Field("characterGrappleAcceleration").GetValue<float>();
             hook = found;
-            float reach = Plugin.GrappleRange.Value;
+            hookMark = Arsenal.Mark;
+            float reach = GrappleReach;
             range.SetBaseValue(Mathf.Max(oldRange, reach));
             // The hook has to get there, and so do you, before the ability runs out
             t.Field("projectileSpeed").SetValue(Mathf.Max(oldSpeed, reach / 1.5f));
@@ -127,6 +131,6 @@ namespace VoidMelee
         }
 
         internal override string Status() =>
-            $"Thunderbringer Mk {Arsenal.Mark}     Impale: {Wait(nextImpale)}" + (Arsenal.Mark == 3 ? $"     Storm: {Wait(nextStorm)}" : "") + (hook != null ? $"\nGrapple: {Plugin.GrappleRange.Value / 1000f:0.#} km" : "");
+            $"Thunderbringer Mk {Arsenal.Mark}     Impale: {Wait(nextImpale)}" + (Arsenal.Mark == 3 ? $"     Storm: {Wait(nextStorm)}" : "") + (hook != null ? $"\nGrapple: {GrappleReach / 1000f:0.#} km" : "");
     }
 }

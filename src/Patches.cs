@@ -74,6 +74,10 @@ namespace VoidMelee
             }
         }
 
+        /// <summary>The game can still tell an item about its carrier after the item was used up. That failed, and could cut short going in or out of a ship.</summary>
+        [HarmonyPatch(typeof(CG.Objects.CarryableObject), "CarrierChangeIsInSpace")]
+        internal static class UsedUpItem { private static bool Prefix(CG.Objects.CarryableObject __instance) => __instance != null; }
+
         // ---- Loot
 
         /// <summary>The host asks this for every enemy that can drop something. Our weapons are a small extra chance on top.</summary>
@@ -117,7 +121,7 @@ namespace VoidMelee
         {
             private static void Postfix(ref float __result)
             {
-                if (Arsenal.Active) __result = Mathf.Max(__result, Mathf.Max(Plugin.WarpRange.Value, Plugin.GrappleRange.Value) * 2f);
+                if (Arsenal.Active) __result = Mathf.Max(__result, Mathf.Max(Plugin.WarpRange.Value, Plugin.GrappleRange.Value) * Marks.Range(Arsenal.Mark) * 2f);
             }
         }
 

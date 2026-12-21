@@ -10,7 +10,7 @@ namespace VoidMelee
     /// <summary>Your own Siege Hammer: the punch, the lunge, the discharge and its shells.</summary>
     internal class HammerController : Weapon
     {
-        private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 450f, ShellsPerCrate = 16f;
+        private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 600f, ShellsPerCrate = 16f;
 
         internal int Shells;
         private float nextPunch, busyUntil, punchAt, slamAt, lungeLeft;
@@ -18,6 +18,7 @@ namespace VoidMelee
         private int discharging, punchShells;
         private bool charging, windUp;
         private float chargeStart;
+        private static float Speed => Marks.Speed(Arsenal.Mark);
 
         internal static int Capacity(int mark) => Mathf.Max(1, (Relics.Has(Relic.OverpackedShells) ? (6 + mark) / 2 : 5 + mark) - (Relics.Has(Relic.BreachingCharge) ? 2 : 0));
 
@@ -45,7 +46,7 @@ namespace VoidMelee
                 if (Shells == 0) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
                 discharging = Shells;
                 Shells = 0;
-                slamAt = Time.time + SlamHit;
+                slamAt = Time.time + SlamHit / Speed;
                 Begin(player, HammerMode.Discharge);
             }
             else if (buttons.Right)
@@ -69,8 +70,8 @@ namespace VoidMelee
         private void Punch(LocalPlayer player)
         {
             punchShells = 0;
-            nextPunch = Time.time + Plugin.PunchInterval.Value;
-            punchAt = Time.time + PunchHit;
+            nextPunch = Time.time + Plugin.PunchInterval.Value / Speed;
+            punchAt = Time.time + PunchHit / Speed;
             Arsenal.Animate((byte)HammerMode.Punch);
             Relics.PayInBlood(player);
         }
@@ -78,7 +79,7 @@ namespace VoidMelee
         // ---- Charged punch
 
         private int Most => Mathf.Min(Shells, Plugin.ChargeShells.Value);
-        private int Charged => Mathf.Clamp(Mathf.FloorToInt((Time.time - chargeStart - Tap) / Mathf.Max(0.05f, Plugin.ChargeSeconds.Value)), 0, Most);
+        private int Charged => Mathf.Clamp(Mathf.FloorToInt((Time.time - chargeStart - Tap) * Speed / Mathf.Max(0.05f, Plugin.ChargeSeconds.Value)), 0, Most);
 
         private void Charge(LocalPlayer player, Buttons buttons)
         {
@@ -95,9 +96,9 @@ namespace VoidMelee
             if (shells == 0) { Punch(player); return; }
             Shells -= shells;
             punchShells = shells;
-            punchAt = Time.time + SmashHit;
+            punchAt = Time.time + SmashHit / Speed;
             Begin(player, HammerMode.Smash);
-            nextPunch = Time.time + Plugin.PunchInterval.Value;
+            nextPunch = Time.time + Plugin.PunchInterval.Value / Speed;
         }
 
         private void StopCharge()
@@ -109,7 +110,7 @@ namespace VoidMelee
 
         private void Begin(LocalPlayer player, HammerMode mode)
         {
-            busyUntil = Time.time + SiegeHammerPose.Duration(mode);
+            busyUntil = Time.time + SiegeHammerPose.Duration(mode) / Speed;
             Arsenal.Animate((byte)mode);
             Relics.PayInBlood(player);
         }
@@ -129,7 +130,7 @@ namespace VoidMelee
         {
             lungeDirection = direction.normalized;
             lungePosition = player.transform.position;
-            lungeLeft = Plugin.LungeDistance.Value * (Relics.Has(Relic.BreachingCharge) ? 1.5f : 1f);
+            lungeLeft = Plugin.LungeDistance.Value * Marks.Range(Arsenal.Mark) * (Relics.Has(Relic.BreachingCharge) ? 1.5f : 1f);
             Body.Hold(player);
             ClawNet.ToHost(ClawOp.LungeBlast, Arsenal.Mark, lungePosition, -lungeDirection);
         }
@@ -185,7 +186,7 @@ namespace VoidMelee
             int loaded = Mathf.Min(need, Mathf.FloorToInt(crate.Amount / each + 0.001f));
             if (loaded <= 0) { Arsenal.Notice("That crate is empty"); return false; }
             Shells += loaded;
-            busyUntil = Time.time + SiegeHammerPose.Duration(HammerMode.Reload);
+            busyUntil = Time.time + SiegeHammerPose.Duration(HammerMode.Reload) / Speed;
             ClawNet.ToAll(ClawOp.TakeAmmo, crate.ViewID, loaded * each);
             Arsenal.Animate((byte)HammerMode.Reload);
             Arsenal.Notice($"Loaded {loaded}. Shells: {Shells}/{Capacity(Arsenal.Mark)}");

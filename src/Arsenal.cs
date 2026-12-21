@@ -187,6 +187,12 @@ namespace VoidMelee
                 }
                 if (held != null) skip = 0; // Picking the same one up again equips it
             }
+            // F is also the game's use key, so doors, seats and items come first
+            if (canUse && Kind != Kind.None && BepInEx.UnityInput.Current.GetKeyDown(Plugin.UnequipKey.Value) && (player.RaycastHandler == null || player.RaycastHandler.Current == null))
+            {
+                PutAway(player, true);
+                return;
+            }
             if (!pressed) { ShareNow(false); return; }
             if (held != null && Items.IsImplant(held, out Implant implant))
             {
@@ -317,6 +323,7 @@ namespace VoidMelee
                 GameObject model = Rigs.Build(Kind, Mark);
                 model.transform.SetParent(holder.transform, false);
                 rig = model.GetComponent<IRig>();
+                rig.Speed = Marks.Speed(Mark);
                 rig.FirstPerson = true;
                 rigKind = Kind;
                 rigMark = Mark;
@@ -449,6 +456,7 @@ namespace VoidMelee
                     GameObject model = Rigs.Build(shown.Kind, shown.Mark);
                     model.transform.SetParent(shown.Model.transform, false);
                     shown.Rig = model.GetComponent<IRig>();
+                    shown.Rig.Speed = Marks.Speed(shown.Mark);
                 }
                 if (shown.Hand == null)
                     foreach (Animator animator in person.GetComponentsInChildren<Animator>())
