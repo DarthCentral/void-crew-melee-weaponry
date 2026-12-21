@@ -226,11 +226,11 @@ namespace VoidMelee
                     + (mark == 3 ? "\nF while latched: Singularity." : "")
                 : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic.\nLeft click: slash, which can chain lightning between enemies.\nRight click: impale, which shuts a ship down and weakens it. Aimed at an enemy further away, you charge and surge to it as lightning first."
                     + (mark == 3 ? " It also discharges again and again.\nF: Storm." : "")
-                : kind == Kind.Lifeweaver ? "A scepter with a living heart. It mends your ship.\nLeft click: strike. Hits charge it.\nRight click, fully charged and looking at your ship: mend the hull damage that welding cannot fix.\nNear your ship, its shields recharge faster."
+                : kind == Kind.Lifeweaver ? "A scepter with a living heart. It mends your ship.\nIt charges by itself. Left click: strike, which charges it faster.\nRight click, fully charged and looking at your ship: mend the hull damage that welding cannot fix.\nNear your ship, its shields recharge faster."
                     + (mark == 3 ? "\nF: Bulwark, which refills every shield at once." : "")
                 : "An arm-mounted hydraulic ram.\nLeft click: punch. Hold to charge it with up to 4 shells.\nRight click: lunge (1 shell).\n" + (mark == 3 ? "F: discharge every shell for enormous damage.\n" : "") + "Reload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
-            VoidCrewAsset asset = Describe(root, id, name, text + (mark == 1 ? "" : $"\nBetter than a Mk I: more damage, {Marks.Range(mark) - 1f:+0%;-0%} range, {Marks.Speed(mark) - 1f:+0%;-0%} attack speed, {Marks.Cooldown(mark) - 1f:+0%;-0%} cooldowns.") + "\nPick up to equip. G puts it away. It only works out in space.",
+            VoidCrewAsset asset = Describe(root, id, name, text + (mark == 1 ? "" : $"\nBetter than a Mk I: more damage, {Marks.Range(mark) - 1f:+0%;-0%} range, {Marks.Speed(mark) - 1f:+0%;-0%} attack speed, {Marks.Cooldown(mark) - 1f:+0%;-0%} cooldowns.") + "\nPick up to equip. G puts it away. " + (kind == Kind.Lifeweaver ? "It works inside the ship too." : "It only works out in space."),
                 kind == Kind.Voidclaw ? LoadIcon($"voidclaw{mark}.png") : Icons.Draw(Rigs.Parts(kind, mark)));
 
             var carry = root.AddComponent<CarryableBaseAsset>();

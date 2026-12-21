@@ -9,7 +9,7 @@ namespace VoidMelee
 {
     /// <summary>
     /// Your own Lifeweaver. Hitting enemies charges it. A full charge mends the hull of your ship, but only the damage that
-    /// welding breaches cannot fix. Near your ship, its shields recharge faster. A Mk 3 can refill every shield at once.
+    /// welding breaches cannot fix. It also charges by itself, and works inside the ship. Near your ship, its shields recharge faster. A Mk 3 can refill every shield at once.
     /// </summary>
     internal class LifeweaverController : Weapon
     {
@@ -23,10 +23,12 @@ namespace VoidMelee
         internal override byte EquipAnimation => (byte)LifeMode.Equip;
 
         /// <summary>The host tells you how much damage your strikes did.</summary>
-        internal void AddCharge(float damage)
+        internal void AddCharge(float damage) => Gain(damage / Mathf.Max(1f, Plugin.MendCharge.Value));
+
+        private void Gain(float amount)
         {
             bool wasFull = charge >= 1f;
-            charge = Mathf.Min(1f, charge + damage / Mathf.Max(1f, Plugin.MendCharge.Value));
+            charge = Mathf.Min(1f, charge + amount);
             if (!wasFull && charge >= 1f && Arsenal.Kind == Kind.Lifeweaver) Arsenal.Notice("Lifeweaver charged: look at your ship and right click to mend it");
         }
 
@@ -71,7 +73,7 @@ namespace VoidMelee
             else if (buttons.Right)
             {
                 SpaceCraft ship = Ship;
-                if (charge < 1f) Arsenal.Notice($"Not charged yet ({charge:0%}). Hit enemies to charge it");
+                if (charge < 1f) Arsenal.Notice($"Not charged yet ({charge:0%}). It charges by itself, faster when you hit enemies");
                 else if (Time.time < nextMend) Arsenal.Notice($"Mend is ready in {nextMend - Time.time:0} s");
                 else if (ship == null || !LookingAt(eye, ship)) Arsenal.Notice("Look at your ship to mend it");
                 else
@@ -103,10 +105,15 @@ namespace VoidMelee
             return Vector3.Angle(eye.forward, to) < wide;
         }
 
-        /// <summary>Near your ship and out in space, its shields recharge faster. Sent once a second.</summary>
+        /// <summary>
+        /// While it is equipped it charges by itself, inside the ship too. Near your ship its shields recharge faster:
+        /// sent once a second.
+        /// </summary>
         internal override void Always(LocalPlayer player)
         {
-            if (Arsenal.Kind != Kind.Lifeweaver || !Arsenal.Active || Time.time < nextBoost) return;
+            if (Arsenal.Kind != Kind.Lifeweaver) return;
+            if (charge < 1f && player != null && !player.IsDead) Gain(Time.deltaTime / Mathf.Max(1f, Plugin.PassiveCharge.Value * Marks.Cooldown(Arsenal.Mark)));
+            if (!Arsenal.Active || Time.time < nextBoost) return;
             nextBoost = Time.time + 1f;
             SpaceCraft ship = Ship;
             if (ship == null || player == null) return;

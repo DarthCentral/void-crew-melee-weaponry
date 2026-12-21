@@ -37,7 +37,7 @@ namespace VoidMelee
         internal static Arsenal Instance;
         internal static Kind Kind { get; private set; }
         internal static int Mark { get; private set; }
-        /// <summary>True while the weapon can be used: equipped, alive and in space. Inside a ship you only hold it.</summary>
+        /// <summary>True while the weapon can be used: equipped, alive and in space. Inside a ship you only hold it, except the Lifeweaver.</summary>
         internal static bool Active { get; private set; }
         /// <summary>True while your hands are busy, so the weapon is out of the way.</summary>
         internal static bool Tucked { get; private set; }
@@ -164,7 +164,8 @@ namespace VoidMelee
             bool canUse = Cursor.lockState == CursorLockMode.Locked && !player.IsInTerminal && !player.IsDead;
             UpdateEquipping(player, canUse);
 
-            Active = Kind != Kind.None && StayedInSpace(player);
+            bool inSpace = StayedInSpace(player);
+            Active = Kind != Kind.None && (inSpace || (Kind == Kind.Lifeweaver && !player.IsDead)); // The Lifeweaver works inside the ship too
             Tucked = HandsBusy(player);
             Camera camera = Camera.main;
             UpdateView(Kind != Kind.None && CanShow(player) ? camera : null);
@@ -190,10 +191,12 @@ namespace VoidMelee
                 // Looking at something you can pick up: the click belongs to that. Anything else you look at does not stop an attack.
                 var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
                 bool overItem = seen != null && seen.GetComponentInParent<CarryableObject>() != null;
+                // Inside the ship, a click on a button, lever or console is for that, not for the Lifeweaver
+                bool forShip = !outside && seen != null;
                 buttons.LeftDown = mouse.leftButton.isPressed; // Also over an item, so that a charge is not let go by accident
-                buttons.LeftHeld = mouse.leftButton.isPressed && !overItem;
-                buttons.Right = mouse.rightButton.wasPressedThisFrame;
-                buttons.Middle = mouse.middleButton.wasPressedThisFrame;
+                buttons.LeftHeld = mouse.leftButton.isPressed && !overItem && !forShip;
+                buttons.Right = mouse.rightButton.wasPressedThisFrame && !forShip;
+                buttons.Middle = mouse.middleButton.wasPressedThisFrame && !forShip;
             }
             // F as well, unless it is meant for a door, seat or item
             if (canUse && BepInEx.UnityInput.Current.GetKeyDown(Plugin.SpecialKey.Value)
