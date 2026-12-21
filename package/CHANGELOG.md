@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.3
+- Siege Hammer: hold left click to charge the punch. It uses up to 4 shells for up to 9 times the damage and a shockwave that reaches 4 times as far
+
 ## 0.3.2
 - Enemies can drop weapons
 - Every weapon can be built from the start of a run. They cost more: 25, 35 and 55 scrap
