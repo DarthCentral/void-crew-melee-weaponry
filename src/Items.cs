@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace VoidMelee
 {
-    public enum Kind : byte { None, Voidclaw, Thunderbringer, SiegeHammer }
+    public enum Kind : byte { None, Voidclaw, Thunderbringer, SiegeHammer, Lifeweaver }
     public enum Implant { Health, Oxygen, Thrusters, Servo }
     public enum Relic { VoidPact, BloodPrice, StormConduit, OverpackedShells, EventHorizon, PhaseAnchor, LeechHeart, ForkedLightning, GroundingRod, BreachingCharge, Shatterpoint }
 
@@ -25,7 +25,7 @@ namespace VoidMelee
 
         // These must never change, or saved items would be lost.
         private const string Prefix = "7c1f5b0e9a3d4e62b8d1a0c47e5f90";
-        private static readonly Entry[,] weapons = new Entry[3, 3];
+        private static readonly Entry[,] weapons = new Entry[4, 3];
         private static readonly Entry[] implants = new Entry[4], relics = new Entry[Enum.GetValues(typeof(Relic)).Length];
         private static readonly List<Entry> all = new List<Entry>();
 
@@ -38,11 +38,12 @@ namespace VoidMelee
                 all.Add(entry);
                 return entry;
             }
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 4; k++)
                 for (int m = 0; m < 3; m++)
                 {
                     int kind = k + 1, mark = m + 1;
-                    weapons[k, m] = New(k * 10 + mark, id => Weapon(id, (Kind)kind, mark));
+                    // 31 to 51 are taken by suit upgrades and relics, so the Lifeweaver starts at 61
+                    weapons[k, m] = New(k < 3 ? k * 10 + mark : 60 + mark, id => Weapon(id, (Kind)kind, mark));
                 }
             for (int i = 0; i < implants.Length; i++) { int n = i; implants[i] = New(31 + i, id => MakeImplant(id, (Implant)n)); }
             for (int i = 0; i < relics.Length; i++) { int n = i; relics[i] = New(41 + i, id => MakeRelic(id, (Relic)n)); }
@@ -54,7 +55,7 @@ namespace VoidMelee
         /// <summary>For enemies. Better marks are rarer.</summary>
         internal static GUIDUnion RandomWeapon(out string name)
         {
-            var kind = (Kind)UnityEngine.Random.Range(1, 4);
+            var kind = (Kind)UnityEngine.Random.Range(1, 5);
             float roll = UnityEngine.Random.value;
             int mark = roll < 0.60f ? 1 : roll < 0.90f ? 2 : 3;
             name = kind + "Mk" + mark;
@@ -68,7 +69,7 @@ namespace VoidMelee
             kind = Kind.None;
             mark = 0;
             if (item == null) return false;
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 4; k++)
                 for (int m = 0; m < 3; m++)
                     if (item.ContainerGuid.Equals(weapons[k, m].Guid)) { kind = (Kind)(k + 1); mark = m + 1; return true; }
             return false;
@@ -216,8 +217,8 @@ namespace VoidMelee
         private static VoidCrewAsset Weapon(string id, Kind kind, int mark)
         {
             GameObject model = Rigs.Build(kind, mark);
-            Vector3 centre = kind == Kind.Voidclaw ? new Vector3(0f, 0f, -0.05f) : kind == Kind.Thunderbringer ? new Vector3(0f, 0f, 0.42f) : new Vector3(0f, 0f, -0.08f);
-            Vector3 size = kind == Kind.Voidclaw ? new Vector3(0.24f, 0.22f, 0.66f) : kind == Kind.Thunderbringer ? new Vector3(0.34f, 0.10f, 1.30f) : new Vector3(0.28f, 0.28f, 0.76f);
+            Vector3 centre = kind == Kind.Voidclaw ? new Vector3(0f, 0f, -0.05f) : kind == Kind.Thunderbringer ? new Vector3(0f, 0f, 0.42f) : kind == Kind.Lifeweaver ? new Vector3(0f, 0f, 0.14f) : new Vector3(0f, 0f, -0.08f);
+            Vector3 size = kind == Kind.Voidclaw ? new Vector3(0.24f, 0.22f, 0.66f) : kind == Kind.Thunderbringer ? new Vector3(0.34f, 0.10f, 1.30f) : kind == Kind.Lifeweaver ? new Vector3(0.18f, 0.18f, 0.64f) : new Vector3(0.28f, 0.28f, 0.76f);
             GameObject root = Root(kind + "Mk" + mark, model, centre, size, out BoxCollider box);
 
             string text =
@@ -225,6 +226,8 @@ namespace VoidMelee
                     + (mark == 3 ? "\nF while latched: Singularity." : "")
                 : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic.\nLeft click: slash, which can chain lightning between enemies.\nRight click: impale, which shuts a ship down and weakens it. Aimed at an enemy further away, you charge and surge to it as lightning first."
                     + (mark == 3 ? " It also discharges again and again.\nF: Storm." : "")
+                : kind == Kind.Lifeweaver ? "A scepter with a living heart. It mends your ship.\nLeft click: strike. Hits charge it.\nRight click, fully charged and looking at your ship: mend the hull damage that welding cannot fix.\nNear your ship, its shields recharge faster."
+                    + (mark == 3 ? "\nF: Bulwark, which refills every shield at once." : "")
                 : "An arm-mounted hydraulic ram.\nLeft click: punch. Hold to charge it with up to 4 shells.\nRight click: lunge (1 shell).\n" + (mark == 3 ? "F: discharge every shell for enormous damage.\n" : "") + "Reload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
             VoidCrewAsset asset = Describe(root, id, name, text + (mark == 1 ? "" : $"\nBetter than a Mk I: more damage, {Marks.Range(mark) - 1f:+0%;-0%} range, {Marks.Speed(mark) - 1f:+0%;-0%} attack speed, {Marks.Cooldown(mark) - 1f:+0%;-0%} cooldowns.") + "\nPick up to equip. G puts it away. It only works out in space.",

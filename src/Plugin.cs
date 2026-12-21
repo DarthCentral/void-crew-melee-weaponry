@@ -15,12 +15,13 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.4.0"; // Keep in step with package/manifest.json
+        public const string Version = "0.5.0"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
-        internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
+        internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[4, 3];
         internal static ConfigEntry<int> ImplantCost;
-        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage;
+        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, StrikeDamage, MendHeal;
+        internal static ConfigEntry<float> MendCharge, MendSeconds, MendRange, MendCooldown, ShieldBoost, ShieldBoostRange, BulwarkCooldown;
         internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
         internal static ConfigEntry<float> SurgeRange, SurgeAngle, SurgeCharge, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
@@ -45,12 +46,12 @@ namespace VoidMelee
         {
             Log = Logger;
             int[] cost = { 25, 35, 55 }, oldCost = { 15, 20, 35 };
-            string[] prefix = { "", "Thunderbringer", "SiegeHammer" }; // The Voidclaw keeps its old names, so old config files still work
-            for (int k = 0; k < 3; k++)
+            string[] prefix = { "", "Thunderbringer", "SiegeHammer", "Lifeweaver" }; // The Voidclaw keeps its old names, so old config files still work
+            for (int k = 0; k < 4; k++)
                 for (int i = 0; i < 3; i++)
                     Cost[k, i] = Config.Bind("Fabricator", $"{prefix[k]}CostMk{i + 1}", cost[i], "Scrap (alloys) needed. Everyone in the lobby should use the same value.");
             StartUnlocked = Config.Bind("Fabricator", "WeaponsUnlockedAtStart", true, "Every weapon can be built from the start of a run. The host decides. When off, you have to find one first.");
-            StartWithMk3 = Config.Bind("Fabricator", "Mk3WeaponsInShelf", true, "The host puts one Voidclaw, Thunderbringer and Siege Hammer, all Mk III, in the ship's storage shelf when the ship is loaded. Not when the ship already has them.");
+            StartWithMk3 = Config.Bind("Fabricator", "Mk3WeaponsInShelf", true, "The host puts one Voidclaw, Thunderbringer, Siege Hammer and Lifeweaver, all Mk III, in the ship's storage shelf when the ship is loaded. Not when the ship already has them.");
             DropChance = Config.Bind("Loot", "EnemyDropChance", 0.04f, "Chance, from 0 to 1, that an enemy that can drop loot also drops one of these weapons. The host decides.");
             ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
 
@@ -58,7 +59,7 @@ namespace VoidMelee
             MarkSpeed = Config.Bind("Upgrades", "AttackSpeedPerMark", 0.15f, "Extra attack speed for every mark above the first.");
             MarkCooldown = Config.Bind("Upgrades", "CooldownPerMark", 0.15f, "How much shorter cooldowns get for every mark above the first.");
 
-            const string claw = "Voidclaw", sword = "Thunderbringer", hammer = "Siege Hammer";
+            const string claw = "Voidclaw", sword = "Thunderbringer", hammer = "Siege Hammer", weaver = "Lifeweaver";
             TearDamage = PerMark(claw, "TearDamagePerSecond", "Damage per second when you first latch on. It climbs to triple over 20 seconds, and drained shields are added on top.", 40f, 65f, 100f);
             BlastDamage = PerMark(claw, "DeathBlastDamage", "Damage of the void explosion when your target dies.", 40f, 60f, 90f);
             WarpRange = Config.Bind(claw, "WarpRange", 1500f, "Metres.");
@@ -90,8 +91,8 @@ namespace VoidMelee
             ChainJumps = Config.Bind(sword, "ChainJumps", 4, "How many more enemies it can hit.");
             ChainShare = Config.Bind(sword, "ChainDamage", 0.6f, "Damage of the first jump, compared with the slash. Every jump after that does a fifth less.");
             StormDamage = Config.Bind(sword, "StormDamage", 500f, "Damage to every enemy in range. Swarms are wiped out.");
-            StormRange = Config.Bind(sword, "StormRange", 3000f, "Metres.");
-            StormCooldown = Config.Bind(sword, "StormCooldown", 120f, "Seconds.");
+            StormRange = Config.Bind(sword, "StormRange", 4000f, "Metres.");
+            StormCooldown = Config.Bind(sword, "StormCooldown", 40f, "Seconds.");
 
             PunchDamage = PerMark(hammer, "PunchDamage", "Kinetic. The shockwave does about a third as much.", 250f, 400f, 600f);
             DischargeDamage = Config.Bind(hammer, "DischargeDamagePerShellMk3", 1500f, "Mk 3 only. Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.");
@@ -106,9 +107,19 @@ namespace VoidMelee
             ShatterSeconds = Config.Bind(hammer, "ShatterSeconds", 20f, "How long a shattered ship cannot move and takes extra damage.");
             ShatterBonus = Config.Bind(hammer, "ShatterDamageMultiplier", 1.5f, "Damage that a shattered ship takes from everything.");
 
+            StrikeDamage = PerMark(weaver, "StrikeDamage", "Energy. Weaker than the other weapons. The damage that it does charges it.", 90f, 140f, 210f);
+            MendHeal = PerMark(weaver, "MendHull", "Share of your ship's hull that one mend restores, from 0 to 1. Only damage that welding breaches cannot fix is mended.", 0.06f, 0.09f, 0.12f);
+            MendCharge = Config.Bind(weaver, "DamageToCharge", 1200f, "Damage that your strikes must do to fully charge it.");
+            MendSeconds = Config.Bind(weaver, "MendSeconds", 4f, "How long the mend takes to pour into the hull.");
+            MendRange = Config.Bind(weaver, "MendRange", 1500f, "How far from your ship you can mend it, in metres.");
+            MendCooldown = Config.Bind(weaver, "MendCooldown", 15f, "Seconds between mends, besides the charge.");
+            ShieldBoost = Config.Bind(weaver, "ShieldRechargePerSecond", 0.02f, "Share of each shield that it adds every second while you are out in space near your ship. A Mk 2 adds a quarter more, a Mk 3 half more.");
+            ShieldBoostRange = Config.Bind(weaver, "ShieldRechargeRange", 500f, "How close to your ship you have to be, in metres.");
+            BulwarkCooldown = Config.Bind(weaver, "BulwarkCooldown", 90f, "Mk 3 only. Seconds.");
+
             Glow = Config.Bind("Look", "GlowStrength", 12f, "Brightness of the glowing parts.");
             EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Equips a weapon that you carry, or installs a suit upgrade that you carry.");
-            SpecialKey = Config.Bind("Controls", "Special", KeyCode.F, "The Mk 3 special: Singularity, Storm or Discharge. Middle click works too. Things that F uses, like doors, come first.");
+            SpecialKey = Config.Bind("Controls", "Special", KeyCode.F, "The Mk 3 special: Singularity, Storm, Discharge or Bulwark. Middle click works too. Things that F uses, like doors, come first.");
             UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.G, "Also puts your weapon away while your hands are empty. With something in your hands, G lets go of it instead.");
             EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
@@ -150,6 +161,12 @@ namespace VoidMelee
                 if (DischargeDamage.Value == 2500f) DischargeDamage.Value = 1500f;
                 if (ShrapnelRange.Value == 800f) ShrapnelRange.Value = 950f;
                 defaults.Value = 6;
+            }
+            if (defaults.Value < 7)
+            {
+                if (StormRange.Value == 3000f) StormRange.Value = 4000f;
+                if (StormCooldown.Value == 120f) StormCooldown.Value = 40f;
+                defaults.Value = 7;
             }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
@@ -193,6 +210,6 @@ namespace VoidMelee
     {
         public override MultiplayerType MPType => MultiplayerType.All;
         public override string Author => "pierregloiselle";
-        public override string Description => "Melee weapons for fighting outside the ship: the Voidclaw, the Thunderbringer and the Siege Hammer, with suit upgrades and relics.";
+        public override string Description => "Melee weapons for fighting outside the ship: the Voidclaw, the Thunderbringer, the Siege Hammer and the Lifeweaver, with suit upgrades and relics.";
     }
 }

@@ -25,7 +25,7 @@ namespace VoidMelee
         }
 
         internal static List<Part> Parts(Kind kind, int mark) =>
-            kind == Kind.Voidclaw ? VoidclawModel.Build(mark) : kind == Kind.Thunderbringer ? ThunderbringerModel.Build(mark) : SiegeHammerModel.Build(mark);
+            kind == Kind.Voidclaw ? VoidclawModel.Build(mark) : kind == Kind.Thunderbringer ? ThunderbringerModel.Build(mark) : kind == Kind.Lifeweaver ? LifeweaverModel.Build(mark) : SiegeHammerModel.Build(mark);
 
         internal static GameObject Build(Kind kind, int mark)
         {
@@ -90,7 +90,7 @@ namespace VoidMelee
         }
     }
 
-    /// <summary>Animates the Thunderbringer and the Siege Hammer.</summary>
+    /// <summary>Animates the Thunderbringer, the Siege Hammer and the Lifeweaver.</summary>
     public class PoseRig : MonoBehaviour, IRig
     {
         private class Joint { public Transform Transform; public Vector3 Position; public Quaternion Rotation; public float Scale; }
@@ -108,8 +108,8 @@ namespace VoidMelee
         private byte mode;
         private bool ready, primed;
 
-        private float Duration(byte m) => Weapon == Kind.Thunderbringer ? ThunderbringerPose.Duration((SwordMode)m) : SiegeHammerPose.Duration((HammerMode)m);
-        private byte Fidget => Weapon == Kind.Thunderbringer ? (byte)SwordMode.Fidget : (byte)HammerMode.Fidget;
+        private float Duration(byte m) => Weapon == Kind.Thunderbringer ? ThunderbringerPose.Duration((SwordMode)m) : Weapon == Kind.Lifeweaver ? LifeweaverPose.Duration((LifeMode)m) : SiegeHammerPose.Duration((HammerMode)m);
+        private byte Fidget => Weapon == Kind.Thunderbringer ? (byte)SwordMode.Fidget : Weapon == Kind.Lifeweaver ? (byte)LifeMode.Fidget : (byte)HammerMode.Fidget;
 
         public void Play(byte next)
         {
@@ -124,12 +124,12 @@ namespace VoidMelee
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
                 if (t != transform && !joints.ContainsKey(t.name))
                     joints[t.name] = new Joint { Transform = t, Position = t.localPosition, Rotation = t.localRotation, Scale = t.name.StartsWith("Flame") || t.name == "Shock" ? 1f : t.localScale.x }; // Flames and the shockwave are built switched off
-            Weapon = joints.ContainsKey("Drum") ? Kind.SiegeHammer : Kind.Thunderbringer; // Copies may lose it
+            Weapon = joints.ContainsKey("Drum") ? Kind.SiegeHammer : joints.ContainsKey("Lantern") ? Kind.Lifeweaver : Kind.Thunderbringer; // Copies may lose it
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {
                 Material[] slots = r.sharedMaterials;
                 for (int i = 0; i < slots.Length; i++)
-                    if (slots[i] != null && (slots[i].name.Contains("RedLightning") || slots[i].name.Contains("Plasma"))) glows.Add((r, i));
+                    if (slots[i] != null && (slots[i].name.Contains("RedLightning") || slots[i].name.Contains("Plasma") || slots[i].name.Contains("LifeGlow"))) glows.Add((r, i));
             }
             block = new MaterialPropertyBlock();
             life = UnityEngine.Random.value * 20f;
@@ -148,7 +148,7 @@ namespace VoidMelee
             if (mode != 0) nextFidget = life + UnityEngine.Random.Range(10f, 20f);
             else if (life > nextFidget && !Rigs.Held(this)) { Play(Fidget); t = 0f; length = Duration(mode); }
 
-            WeaponFrame frame = Weapon == Kind.Thunderbringer ? ThunderbringerPose.Evaluate((SwordMode)mode, t, life) : SiegeHammerPose.Evaluate((HammerMode)mode, t, life);
+            WeaponFrame frame = Weapon == Kind.Thunderbringer ? ThunderbringerPose.Evaluate((SwordMode)mode, t, life) : Weapon == Kind.Lifeweaver ? LifeweaverPose.Evaluate((LifeMode)mode, t, life) : SiegeHammerPose.Evaluate((HammerMode)mode, t, life);
             float blend = 1f - Mathf.Exp(-(length > 0f ? 45f : 16f) * dt);
             // Slow breathing on top of the pose
             Vector3 breathMove = new Vector3(0.002f * Mathf.Sin(life * 0.7f), 0.005f * Mathf.Sin(life * 1.6f), 0.003f * Mathf.Sin(life * 0.8f + 1f));

@@ -34,6 +34,7 @@ namespace VoidMelee
                 case Mat.GunBlack: Set(m, new Color(0.018f, 0.018f, 0.02f), 0.8f, 0.45f, Color.black); break;
                 case Mat.GunGrey: Set(m, new Color(0.17f, 0.17f, 0.18f), 0.9f, 0.5f, Color.black); break;
                 case Mat.BareSteel: Set(m, new Color(0.48f, 0.48f, 0.50f), 1f, 0.78f, Color.black); break;
+                case Mat.LifeGlow: Set(m, new Color(0.30f, 1f, 0.55f), 0f, 0.5f, new Color(0.22f, 1f, 0.45f) * Plugin.Glow.Value); break;
                 case Mat.Plasma: Set(m, Color.white, 0f, 0.5f, new Color(0.85f, 0.92f, 1f) * Plugin.Glow.Value); break;
                 default: Set(m, VoidColor, 0f, 0.5f, VoidColor * Plugin.Glow.Value); break;
             }
