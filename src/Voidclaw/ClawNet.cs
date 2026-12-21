@@ -19,7 +19,8 @@ namespace VoidMelee.Voidclaw
         Return, LearnImplant,
         // To everyone
         WarpEffect, BlastEffect, SingularityEffect, StormEffect, ShockEffect, ShrapnelEffect,
-        Animation, Wield, Consume, Returned, TakeAmmo, Shatter
+        Animation, Wield, Consume, Returned, TakeAmmo, Shatter,
+        Impaled, ChainEffect
     }
 
     /// <summary>Messages between players who have the mod, for every weapon.</summary>
@@ -89,7 +90,14 @@ namespace VoidMelee.Voidclaw
                         if (crate != null && crate.photonView.IsMine) crate.SetAmount(Mathf.Max(0f, crate.Amount - (float)a[2]));
                         break;
                     }
-                    case ClawOp.Shatter: Shattered.Add((int)a[1], (float)a[2]); break;
+                    case ClawOp.Shatter: Weakened.Shatter((int)a[1], (float)a[2]); break;
+                    case ClawOp.Impaled: Weakened.Impale((int)a[1], (float)a[2]); break;
+                    case ClawOp.ChainEffect:
+                    {
+                        var path = (Vector3[])a[1];
+                        for (int i = 1; i < path.Length; i++) Effects.Bolt(path[i - 1], path[i]);
+                        break;
+                    }
                     default:
                         if (PhotonNetwork.IsMasterClient && ClawHost.Instance != null) ClawHost.Instance.Receive(op, a, sender);
                         break;

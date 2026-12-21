@@ -22,9 +22,11 @@ namespace VoidMelee.Voidclaw
 
         private class Stunned { public OrbitObject Ship; public List<NpcAI> Brains; public float Until, NextHold; }
         private class Drained { public float Total, Left; }
+        private class Impaled { public OrbitObject Ship; public int Actor; public float Damage, Until, Next; }
 
         private readonly Dictionary<int, Stunned> stunned = new Dictionary<int, Stunned>();
         private readonly Dictionary<int, Drained> drained = new Dictionary<int, Drained>();
+        private readonly Dictionary<int, Impaled> impaled = new Dictionary<int, Impaled>();
         private readonly Dictionary<int, int> servos = new Dictionary<int, int>();
         private readonly HashSet<GUIDUnion> known = new HashSet<GUIDUnion>(), unlocked = new HashSet<GUIDUnion>();
         private ClientGame session;
@@ -86,16 +88,28 @@ namespace VoidMelee.Voidclaw
 
                 // ---- Thunderbringer: always half energy and half kinetic
                 case ClawOp.SwordSlash:
+                {
+                    float damage = Plugin.SlashDamage[Index(a[1])].Value * sword;
+                    var struck = new HashSet<int>(); // One slash never chains to the same enemy twice
                     foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach, 60f))
-                        Shock(o, wielder, Plugin.SlashDamage[Index(a[1])].Value * sword, point);
+                    {
+                        struck.Add(o.ViewID);
+                        Shock(o, wielder, damage, point);
+                        if (UnityEngine.Random.value < Plugin.ChainChance.Value) Chain(wielder, point, damage * Plugin.ChainShare.Value, struck);
+                    }
                     break;
+                }
                 case ClawOp.Impale:
                 {
                     (OrbitObject o, Vector3 point) = Nearest(Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach + 8f, 50f), (Vector3)a[2]);
                     if (o == null) return;
-                    Disable(o, Plugin.ImpaleSeconds.Value);
+                    float slash = Plugin.SlashDamage[Index(a[1])].Value * sword, seconds = Plugin.ImpaleSeconds.Value;
                     ClawNet.ToAll(ClawOp.StormEffect, (Vector3)a[2], new[] { point });
-                    Shock(o, wielder, Plugin.SlashDamage[Index(a[1])].Value * 6f * sword, point);
+                    Shock(o, wielder, slash * 6f, point);
+                    if (!Targets.Alive(o)) return;
+                    Disable(o, seconds);
+                    ClawNet.ToAll(ClawOp.Impaled, o.ViewID, seconds);
+                    if (Index(a[1]) == 2) impaled[o.ViewID] = new Impaled { Ship = o, Actor = actor, Damage = slash * Plugin.DischargeShare.Value, Until = Time.time + seconds, Next = Time.time + Wait() };
                     break;
                 }
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
@@ -251,6 +265,66 @@ namespace VoidMelee.Voidclaw
             if (ends.Count > 0) ClawNet.ToAll(ClawOp.StormEffect, from, ends.ToArray());
         }
 
+        /// <summary>Lightning that jumps from enemy to enemy, always to the nearest one that it has not struck yet.</summary>
+        private void Chain(CrewMember wielder, Vector3 from, float damage, HashSet<int> struck)
+        {
+            var path = new List<Vector3> { from };
+            for (int jump = 0; jump < Plugin.ChainJumps.Value; jump++)
+            {
+                List<(OrbitObject, Vector3)> near = Near(wielder, from, struck);
+                if (near.Count == 0) break;
+                (OrbitObject next, Vector3 point) = Nearest(near, from);
+                struck.Add(next.ViewID);
+                path.Add(point);
+                Shock(next, wielder, damage, point);
+                damage *= 0.8f;
+                from = point;
+            }
+            if (path.Count > 1) ClawNet.ToAll(ClawOp.ChainEffect, (object)path.ToArray());
+        }
+
+        /// <summary>Enemies that lightning from here can reach, and where it would strike them.</summary>
+        private static List<(OrbitObject, Vector3)> Near(CrewMember wielder, Vector3 from, HashSet<int> skip)
+        {
+            var found = new List<(OrbitObject, Vector3)>();
+            foreach (OrbitObject o in Targets.All())
+            {
+                if (!Targets.Hostile(o, wielder) || skip.Contains(o.ViewID)) continue;
+                Vector3 point = Targets.Surface(o, from, out _);
+                if (Vector3.Distance(from, point) <= Plugin.ChainRange.Value) found.Add((o, point));
+            }
+            return found;
+        }
+
+        private static float Wait() => Mathf.Max(0.25f, Plugin.DischargeInterval.Value);
+
+        /// <summary>A ship impaled by a Mk 3 keeps discharging, into itself and into the enemies closest to it.</summary>
+        private void Crackle()
+        {
+            foreach (int id in new List<int>(impaled.Keys))
+            {
+                Impaled hurt = impaled[id];
+                if (!Targets.Alive(hurt.Ship) || Time.time >= hurt.Until) { impaled.Remove(id); continue; }
+                if (Time.time < hurt.Next) continue;
+                hurt.Next = Time.time + Wait();
+                CrewMember wielder = Crew(hurt.Actor);
+                if (wielder == null) { impaled.Remove(id); continue; }
+                Vector3 centre = hurt.Ship.CentralPosition;
+                var ends = new List<Vector3>();
+                for (int i = 0; i < 2; i++) ends.Add(centre + UnityEngine.Random.onUnitSphere * Mathf.Clamp(hurt.Ship.Radius * 1.5f, 5f, 80f));
+                List<(OrbitObject, Vector3)> near = Near(wielder, centre, new HashSet<int> { id });
+                for (int i = 0; i < 3 && near.Count > 0; i++)
+                {
+                    (OrbitObject o, Vector3 point) = Nearest(near, centre);
+                    near.RemoveAll(n => n.Item1 == o);
+                    ends.Add(point);
+                    Shock(o, wielder, hurt.Damage * 0.5f, point);
+                }
+                Shock(hurt.Ship, wielder, hurt.Damage, centre);
+                ClawNet.ToAll(ClawOp.StormEffect, centre, ends.ToArray());
+            }
+        }
+
         // ---- Siege Hammer
 
         /// <summary>Shoves a ship. Bigger ones move less.</summary>
@@ -315,12 +389,18 @@ namespace VoidMelee.Voidclaw
                 session = ClientGame.Current;
                 stunned.Clear();
                 drained.Clear();
+                impaled.Clear();
                 servos.Clear();
                 known.Clear();
                 unlocked.Clear();
                 fabricator = null;
             }
-            if (!PhotonNetwork.IsMasterClient) { stunned.Clear(); return; }
+            if (!PhotonNetwork.IsMasterClient) { stunned.Clear(); impaled.Clear(); return; }
+            if (impaled.Count > 0)
+            {
+                try { Crackle(); }
+                catch (Exception e) { impaled.Clear(); Plugin.Log.LogError("An impaled ship could not discharge: " + e); }
+            }
             if (stunned.Count > 0)
                 foreach (int id in new List<int>(stunned.Keys))
                 {
