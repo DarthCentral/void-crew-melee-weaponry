@@ -6,7 +6,25 @@ Melee weapons for Void Crew: the **Voidclaw**, the **Thunderbringer** and the **
 Every weapon can be built at the fabricator from the start of a run: 25 scrap for a Mk 1, 35 for a Mk 2, 55 for a Mk 3. You can also find weapons as mission rewards, in wrecks, or dropped by enemies (a 4% chance from each enemy that can drop loot). Suit upgrades are mission rewards or in wrecks, and finding one unlocks it for 20 scrap. Relics drop where other relics do.
 
 ## Using weapons
-Pick a weapon up to equip it. **1** puts it away again. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
+Pick a weapon up to equip it. **F** puts it away again, unless you look at something you can use, like a door. **1** always does. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
+
+### Marks
+The numbers further down are for a Mk 1, except for what only a Mk 3 can do. Every mark is better at everything:
+
+| | Mk 1 | Mk 2 | Mk 3 |
+|---|---|---|---|
+| Range of every attack | | +20% | +40% |
+| Attack speed | | +15% | +30% |
+| Cooldowns | | -15% | -30% |
+| Voidclaw warp | 1.5 km, 12 s | 1.8 km, 10.2 s | 2.1 km, 8.4 s |
+| Voidclaw damage per second | 40 | 65 | 100 |
+| Thunderbringer grapple | 2 km | 2.4 km | 2.8 km |
+| Thunderbringer Impale cooldown | 25 s | 21.3 s | 17.5 s |
+| Thunderbringer slash damage | 70 | 105 | 150 |
+| Siege Hammer lunge | 550 m | 660 m | 770 m |
+| Siege Hammer time between punches | 1.8 s | 1.6 s | 1.4 s |
+| Siege Hammer punch damage | 250 | 400 | 600 |
+| Siege Hammer shells | 6 | 7 | 8 |
 
 ### Voidclaw
 | Control | Action |
