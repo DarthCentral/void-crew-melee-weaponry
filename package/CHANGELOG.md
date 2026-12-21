@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8
+- Fixed: putting a weapon away before the first jump kept it equipped and left a copy on the ground. The Mk III weapons now also go into the shelf there
+- Siege Hammer: the exhaust no longer looks lit and the shockwave ring no longer floats in front of it while you are not attacking
+- G now puts your weapon away (it was F). With something in your hands, G still lets go of that. Settings left at F move to G
+
 ## 0.3.7
 - The ship's storage shelf now starts with a Voidclaw, a Thunderbringer and a Siege Hammer, all Mk III. The host can turn this off in the config (Mk3WeaponsInShelf)
 
