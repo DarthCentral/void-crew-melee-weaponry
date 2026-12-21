@@ -143,11 +143,11 @@ namespace VoidMelee.Model
         }
     }
 
-    public enum HammerMode { Idle, Equip, Punch, Launch, Reload, Discharge, Fidget }
+    public enum HammerMode { Idle, Equip, Punch, Launch, Reload, Discharge, Fidget, Charge, Smash }
 
     public static class SiegeHammerPose
     {
-        public static float Duration(HammerMode m) => m == HammerMode.Idle ? 0 : m == HammerMode.Equip ? 1f : m == HammerMode.Punch ? 0.85f : m == HammerMode.Launch ? 0.9f : m == HammerMode.Reload ? 1.5f : m == HammerMode.Discharge ? 3.2f : 1.7f;
+        public static float Duration(HammerMode m) => m == HammerMode.Idle || m == HammerMode.Charge ? 0 : m == HammerMode.Smash ? 1.25f : m == HammerMode.Equip ? 1f : m == HammerMode.Punch ? 0.85f : m == HammerMode.Launch ? 0.9f : m == HammerMode.Reload ? 1.5f : m == HammerMode.Discharge ? 3.2f : 1.7f;
 
         public static WeaponFrame Evaluate(HammerMode mode, float t, float life)
         {
@@ -188,6 +188,37 @@ namespace VoidMelee.Model
                     drum += 45 * Ease((t - 0.5f) / 0.15f);
                     flaps += 40 * Hold(0.32f, 0.38f, 0.5f, 0.8f);
                     f.Glow += 2.6f * Hold(0.27f, 0.31f, 0.36f, 0.75f);
+                    break;
+                }
+                case HammerMode.Charge:
+                {
+                    // Arm drawn back, pressure building, a kick for every shell that goes in. Lasts until you let go.
+                    float load = Ease(t / 0.3f), build = Ease(t / 2.2f), beat = t % 0.55f;
+                    float kick = t > 0.5f && t < 2.4f ? Math.Max(0, 1 - beat / 0.16f) : 0;
+                    f.Move += new V3(0.05f, 0.02f, -0.15f) * load + new V3(0, 0, -0.03f) * kick;
+                    f.Move += new V3(Sin(t * 83), Sin(t * 69 + 1), 0) * (0.007f * build);
+                    f.Turn += new V3(-7, 9, 14) * load;
+                    ram += -0.08f * load - 0.03f * build + 0.03f * kick;
+                    drum += 45 * t + 260 * t * build;
+                    flaps += 12 * load + 45 * build + 15 * kick;
+                    flame = 0.001f + 0.35f * build * (1 + 0.3f * Sin(t * 100));
+                    f.Glow += 2.4f * build + 1.2f * kick;
+                    break;
+                }
+                case HammerMode.Smash:
+                {
+                    // Starts where the charge left off
+                    float swing = Ease(t / 0.10f), fire = Ease((t - 0.08f) / 0.05f), back = Ease((t - 0.70f) / 0.5f), blast = Hold(0.06f, 0.10f, 0.30f, 0.60f);
+                    f.Move += (new V3(0.05f, 0.02f, -0.15f) * (1 - swing) + new V3(-0.15f, 0.06f, 0.24f) * swing) * (1 - back);
+                    f.Move += new V3(Sin(t * 90), Sin(t * 77), 0) * (0.016f * Hold(0.08f, 0.12f, 0.3f, 0.7f));
+                    f.Turn += (new V3(-7, 9, 14) * (1 - swing) + new V3(5, -12, -20) * swing) * (1 - back);
+                    ram += (-0.11f * (1 - fire) + 0.19f * fire) * (1 - back);
+                    shock = 0.001f + 0.9f * Hold(0.10f, 0.50f, 0.50f, 0.60f);
+                    flame = 0.001f + 1.1f * blast * (1 + 0.25f * Sin(t * 110));
+                    eject = t > 0.15f && t < 1.15f ? ((t - 0.15f) * 3) % 1f : -1;
+                    drum += 540 * Ease((t - 0.1f) / 0.8f);
+                    flaps += 72 * Hold(0.08f, 0.14f, 0.7f, 1.1f);
+                    f.Glow += 4f * blast;
                     break;
                 }
                 case HammerMode.Launch:
