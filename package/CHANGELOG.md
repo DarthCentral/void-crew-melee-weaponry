@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.7
+- The ship's storage shelf now starts with a Voidclaw, a Thunderbringer and a Siege Hammer, all Mk III. The host can turn this off in the config (Mk3WeaponsInShelf)
+
 ## 0.3.6
 - Siege Hammer: the shockwave is now a wide cone in front of you, 100 m long, or 400 m with a full charge (more with a Mk 2 or 3)
 - Siege Hammer: the shrapnel of a discharge spreads wider and reaches 800 m instead of 500 m, before the bonus of a Mk 3
