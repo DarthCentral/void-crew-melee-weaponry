@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- New weapon: the **Lifeweaver**, a scepter that heals your ship. Strikes charge it; a full charge mends the hull damage that welding cannot fix. Near your ship, its shields recharge faster. A Mk 3 can refill every shield at once (Bulwark). Built at the fabricator like the others, found as loot, and the storage shelf now starts with a Mk III one too
+- Thunderbringer: Storm reaches 4 km instead of 3 km, and its cooldown is 40 seconds instead of 120
+
 ## 0.4.0
 - F (or middle click) uses the Mk 3 special: Singularity, Storm or Discharge. 1 no longer puts your weapon away; G does
 - Thunderbringer: no longer lengthens the grapple. Instead, Impale aimed at an enemy further away charges for a moment, surges you to it as a bolt of lightning and impales it. Up close, you just impale
