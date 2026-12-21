@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.3
+- Siege Hammer: reloads from every ammo crate: heavy caliber, the Mk 1, 2 and 3 crates, the other calibers and missiles
+
 ## 0.5.2
 - Siege Hammer: reloads from heavy caliber crates again, whether you carry one (R) or look at one (R or click)
 
