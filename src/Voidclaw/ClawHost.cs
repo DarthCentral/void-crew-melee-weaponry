@@ -1,0 +1,374 @@
+using CG.Game;
+using CG.Game.Scenarios;
+using CG.Objects;
+using CG.Ship.Modules;
+using CG.Space;
+using Gameplay.Damage;
+using Gameplay.NPC.AI;
+using Photon.Pun;
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using CrewMember = CG.Game.Player.Player;
+
+namespace VoidMelee.Voidclaw
+{
+    /// <summary>Runs on the host for every weapon: deals damage, disables ships, makes items and unlocks blueprints.</summary>
+    public class ClawHost : MonoBehaviour
+    {
+        private const float SlashReach = 14f, TearTick = 0.2f, DrainTime = 8f;
+
+        internal static ClawHost Instance;
+
+        private class Stunned { public OrbitObject Ship; public List<NpcAI> Brains; public float Until, NextHold; }
+        private class Drained { public float Total, Left; }
+
+        private readonly Dictionary<int, Stunned> stunned = new Dictionary<int, Stunned>();
+        private readonly Dictionary<int, Drained> drained = new Dictionary<int, Drained>();
+        private readonly Dictionary<int, int> servos = new Dictionary<int, int>();
+        private readonly HashSet<GUIDUnion> known = new HashSet<GUIDUnion>(), unlocked = new HashSet<GUIDUnion>();
+        private ClientGame session;
+        private FabricatorModule fabricator;
+        private DamageType energy, kinetic;
+        private float nextUnlockCheck;
+        private bool loggedUnlockError;
+
+        private void Awake() => Instance = this;
+
+        private static CrewMember Crew(int actor) => ClientGame.Current != null ? ClientGame.Current.GetPlayerCharacterByActorNumber(actor) : null;
+
+        private static int Index(object mark) => Mathf.Clamp((int)mark, 1, 3) - 1;
+
+        internal void Receive(ClawOp op, object[] a, Photon.Realtime.Player sender)
+        {
+            int actor = sender.ActorNumber;
+            if (op == ClawOp.Return) { MakeItem(actor, (Kind)(byte)a[1], (int)a[2], (Vector3)a[3]); return; }
+            if (op == ClawOp.LearnImplant) { known.Add(Items.Guid((Implant)(byte)a[1])); return; }
+            CrewMember wielder = Crew(actor);
+            if (wielder == null) return;
+            float claw = Power(actor, Kind.Voidclaw), sword = Power(actor, Kind.Thunderbringer), hammer = Power(actor, Kind.SiegeHammer);
+            switch (op)
+            {
+                // ---- Voidclaw
+                case ClawOp.Latch: Drain(Find((int)a[1])); break;
+                case ClawOp.Unlatch: drained.Remove((int)a[1]); break;
+                case ClawOp.Tear:
+                {
+                    int id = (int)a[1];
+                    OrbitObject target = Find(id);
+                    if (target == null) return;
+                    // Climbs from 1x to 3x over 20 seconds
+                    float ramp = 1f + 2f * Mathf.Clamp01((float)a[3] / 20f);
+                    float damage = Plugin.TearDamage[Index(a[2])].Value * ramp * TearTick;
+                    Drain(target); // Shields stay down for as long as you hold on
+                    if (drained.TryGetValue(id, out Drained shield) && shield.Left > 0f)
+                    {
+                        float part = Mathf.Min(shield.Left, shield.Total * TearTick / DrainTime);
+                        shield.Left -= part;
+                        damage += part;
+                    }
+                    Hit(target, wielder, damage * claw, target.CentralPosition, Energy());
+                    break;
+                }
+                case ClawOp.Slash:
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach, 60f))
+                        Hit(o, wielder, Plugin.TearDamage[Index(a[1])].Value * 0.8f * claw, point, Energy());
+                    break;
+                case ClawOp.Blast: Blast(wielder, Index(a[1]), (Vector3)a[2], claw); break;
+                case ClawOp.Singularity:
+                {
+                    OrbitObject target = Find((int)a[1]);
+                    if (target == null) return;
+                    drained.Remove((int)a[1]);
+                    ClawNet.ToAll(ClawOp.SingularityEffect, target.CentralPosition, claw, Relics.Has(Relic.EventHorizon));
+                    break;
+                }
+
+                // ---- Thunderbringer: always half energy and half kinetic
+                case ClawOp.SwordSlash:
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach, 60f))
+                        Shock(o, wielder, Plugin.SlashDamage[Index(a[1])].Value * sword, point);
+                    break;
+                case ClawOp.Impale:
+                {
+                    (OrbitObject o, Vector3 point) = Nearest(Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach + 8f, 50f), (Vector3)a[2]);
+                    if (o == null) return;
+                    Disable(o, Plugin.ImpaleSeconds.Value);
+                    ClawNet.ToAll(ClawOp.StormEffect, (Vector3)a[2], new[] { point });
+                    Shock(o, wielder, Plugin.SlashDamage[Index(a[1])].Value * 6f * sword, point);
+                    break;
+                }
+                case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
+
+                // ---- Siege Hammer
+                case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer); break;
+                case ClawOp.LungeBlast:
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], 90f, 40f))
+                        Hit(o, wielder, Plugin.PunchDamage[Index(a[1])].Value * hammer, point, Kinetic());
+                    ClawNet.ToAll(ClawOp.ShockEffect, (Vector3)a[2], (Vector3)a[3], 25f);
+                    break;
+                case ClawOp.LungeHit:
+                {
+                    OrbitObject target = Find((int)a[2]);
+                    if (target == null) return;
+                    Hit(target, wielder, Plugin.PunchDamage[Index(a[1])].Value * 1.2f * hammer, (Vector3)a[3], Kinetic());
+                    ClawNet.ToAll(ClawOp.ShockEffect, (Vector3)a[3], (Vector3)a[4], 30f);
+                    break;
+                }
+                case ClawOp.Discharge: Discharge(wielder, Index(a[1]), Mathf.Clamp((int)a[2], 0, 8), (Vector3)a[3], ((Vector3)a[4]).normalized, hammer); break;
+            }
+        }
+
+        private float Power(int actor, Kind kind) => (1f + 0.15f * (servos.TryGetValue(actor, out int count) ? count : 0)) * Relics.Damage(kind);
+
+        /// <summary>Kept on every computer, so that a new host already knows it.</summary>
+        internal void Wields(int actor, Kind kind, int mark, int servoCount)
+        {
+            servos[actor] = Mathf.Clamp(servoCount, 0, Implants.Most);
+            // Finding any mark unlocks it, everything below it and the next one up
+            if (kind != Kind.None) for (int m = 1; m <= Mathf.Min(3, mark + 1); m++) known.Add(Items.Guid(kind, m));
+        }
+
+        private static OrbitObject Find(int viewId)
+        {
+            PhotonView view = PhotonView.Find(viewId);
+            OrbitObject found = view != null ? view.GetComponent<OrbitObject>() : null;
+            return Targets.Alive(found) ? found : null;
+        }
+
+        private static void MakeItem(int actor, Kind kind, int mark, Vector3 at)
+        {
+            int made = -1;
+            try
+            {
+                OrbitObject item = SpawnUtils.SpawnCarryable(Items.Guid(kind, Mathf.Clamp(mark, 1, 3)), at, Quaternion.identity);
+                if (item != null) made = item.ViewID;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Could not turn a weapon back into an item: " + e); }
+            ClawNet.ToAll(ClawOp.Returned, actor, made);
+        }
+
+        // ---- Damage
+
+        private DamageType Type(ref DamageType cached, string name)
+        {
+            if (cached != null) return cached;
+            DamageTypesTable table = DamageTypesTable.Instance;
+            cached = table.DamageTypes.Find(d => d != null && d.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) ?? table.defaultDamageType;
+            Plugin.Log.LogInfo($"Damage type for {name}: {cached.name}");
+            return cached;
+        }
+
+        private DamageType Energy() => Type(ref energy, "energy");
+        private DamageType Kinetic() => Type(ref kinetic, "kinetic");
+
+        private static OrbitObject Source(OrbitObject target, CrewMember wielder)
+        {
+            // Credited to the ship, like every other weapon, unless the ship itself is being hit.
+            OrbitObject ship = ClientGame.Current != null ? ClientGame.Current.PlayerShip : null;
+            return ship == null || ship == target ? wielder : ship;
+        }
+
+        private static void Hit(OrbitObject target, CrewMember wielder, float damage, Vector3 point, DamageType type, bool friendly = false) =>
+            target.ApplyHitDamage(damage, Source(target, wielder), type, point, Quaternion.identity, friendly);
+
+        private void Shock(OrbitObject target, CrewMember wielder, float damage, Vector3 point)
+        {
+            Hit(target, wielder, damage * 0.5f, point, Energy());
+            if (Targets.Alive(target)) Hit(target, wielder, damage * 0.5f, point, Kinetic());
+        }
+
+        private static List<(OrbitObject, Vector3)> Cone(CrewMember wielder, Vector3 eye, Vector3 forward, float reach, float angle)
+        {
+            var found = new List<(OrbitObject, Vector3)>();
+            foreach (OrbitObject o in Targets.All())
+            {
+                if (!Targets.Hostile(o, wielder)) continue;
+                Vector3 point = Targets.Surface(o, eye, out _), to = point - eye;
+                if (to.magnitude <= reach && (to.magnitude < 2f || Vector3.Angle(forward, to) < angle)) found.Add((o, point));
+            }
+            return found;
+        }
+
+        private static (OrbitObject, Vector3) Nearest(List<(OrbitObject, Vector3)> found, Vector3 to)
+        {
+            (OrbitObject, Vector3) best = (null, Vector3.zero);
+            float nearest = float.MaxValue;
+            foreach ((OrbitObject o, Vector3 point) in found)
+            {
+                float distance = Vector3.Distance(point, to);
+                if (distance < nearest) { nearest = distance; best = (o, point); }
+            }
+            return best;
+        }
+
+        /// <summary>Empties every shield of a ship and stores the amount, to be dealt as damage while you hold on.</summary>
+        private void Drain(OrbitObject target)
+        {
+            if (target == null) return;
+            foreach (CG.Space.Shield shield in target.GetComponentsInChildren<CG.Space.Shield>())
+            {
+                float left = shield.HitPoints;
+                if (shield.IsDestroyed || left <= 0f) continue;
+                shield.ApplyRawDamage(left, Source(target, null) ?? target);
+                if (!drained.TryGetValue(target.ViewID, out Drained store)) drained[target.ViewID] = store = new Drained();
+                store.Total += left;
+                store.Left += left;
+            }
+        }
+
+        private void Blast(CrewMember wielder, int index, Vector3 centre, float power)
+        {
+            float radius = Plugin.BlastRadius.Value;
+            ClawNet.ToAll(ClawOp.BlastEffect, centre, radius);
+            foreach (OrbitObject o in Targets.All())
+            {
+                if (!Targets.Alive(o) || o == wielder || o is CarryableObject) continue;
+                bool crew = o is CrewMember, friendly = !Targets.Hostile(o, wielder);
+                if (!crew && !(o is SpaceCraft)) continue;
+                if (friendly && !Plugin.BlastHurtsCrew.Value) continue;
+                float distance = Mathf.Max(0f, Vector3.Distance(centre, o.CentralPosition) - (crew ? 0f : Mathf.Max(0f, o.Radius)));
+                if (distance > radius) continue;
+                float damage = Plugin.BlastDamage[index].Value * (1f - 0.6f * distance / radius) * (friendly ? 1f : power);
+                // People have far less health than ships
+                Hit(o, wielder, crew ? damage * 0.25f : damage, o.CentralPosition, Energy(), friendly);
+            }
+        }
+
+        private void Storm(CrewMember wielder, Vector3 from, float power)
+        {
+            float range = Plugin.StormRange.Value;
+            var ends = new List<Vector3>();
+            foreach (OrbitObject o in Targets.All())
+            {
+                if (!Targets.Hostile(o, wielder)) continue;
+                Vector3 at = o.CentralPosition;
+                if (Vector3.Distance(from, at) > range) continue;
+                if (ends.Count < 60) ends.Add(at);
+                if (o is Drone || o is Swarm) o.ApplyRawDamage(o.HitPoints + o.MaxHitPointsValue, Source(o, wielder)); // Swarms are wiped out
+                else Shock(o, wielder, Plugin.StormDamage.Value * power, at);
+            }
+            if (ends.Count > 0) ClawNet.ToAll(ClawOp.StormEffect, from, ends.ToArray());
+        }
+
+        // ---- Siege Hammer
+
+        /// <summary>Shoves a ship. Bigger ones move less.</summary>
+        private static void Push(OrbitObject o, Vector3 direction, float speed) =>
+            o.SetFixedDurationVelocity(direction.normalized * speed * Mathf.Clamp(15f / Mathf.Max(1f, o.Radius), 0.1f, 1.5f), 0.7f);
+
+        private void Punch(CrewMember wielder, int index, Vector3 eye, Vector3 forward, float power)
+        {
+            float damage = Plugin.PunchDamage[index].Value * power, radius = Plugin.ShockwaveRadius.Value;
+            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach, 55f), eye);
+            Vector3 centre = struck != null ? point : eye + forward * 6f;
+            ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, radius);
+            if (struck != null) { Hit(struck, wielder, damage, point, Kinetic()); }
+            foreach (OrbitObject o in Targets.All())
+            {
+                if (!Targets.Hostile(o, wielder)) continue;
+                float distance = Vector3.Distance(centre, Targets.Surface(o, centre, out _));
+                if (distance > radius) continue;
+                if (o != struck) Hit(o, wielder, damage * 0.3f * (1f - 0.5f * distance / radius), o.CentralPosition, Kinetic());
+                if (Targets.Alive(o)) Push(o, o.CentralPosition - eye, 60f);
+            }
+        }
+
+        private void Discharge(CrewMember wielder, int index, int shells, Vector3 eye, Vector3 forward, float power)
+        {
+            if (shells == 0) return;
+            float each = Plugin.DischargeDamage[index].Value * power, total = each * shells, length = Plugin.ShrapnelRange.Value;
+            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach + 16f, 55f), eye);
+            ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, 90f);
+            ClawNet.ToAll(ClawOp.ShrapnelEffect, eye + forward, forward, length);
+            if (struck != null)
+            {
+                float seconds = Plugin.ShatterSeconds.Value;
+                Disable(struck, seconds);
+                ClawNet.ToAll(ClawOp.Shatter, struck.ViewID, seconds);
+                Hit(struck, wielder, total, point, Kinetic());
+            }
+            foreach ((OrbitObject o, Vector3 at) in Cone(wielder, eye, forward, length, 32f))
+            {
+                if (o == struck) continue;
+                Hit(o, wielder, total * 0.6f * (1f - 0.6f * Vector3.Distance(eye, at) / length), at, Kinetic());
+                if (Targets.Alive(o)) Push(o, forward, 120f);
+            }
+        }
+
+        // ---- Shutting ships down
+
+        /// <summary>Stops a ship's movement and weapons. Its brain runs both.</summary>
+        private void Disable(OrbitObject ship, float seconds)
+        {
+            if (stunned.TryGetValue(ship.ViewID, out Stunned old)) { old.Until = Mathf.Max(old.Until, Time.time + seconds); return; }
+            var brains = new List<NpcAI>();
+            foreach (NpcAI brain in ship.GetComponentsInChildren<NpcAI>())
+                if (brain.enabled) { brain.enabled = false; brains.Add(brain); }
+            stunned[ship.ViewID] = new Stunned { Ship = ship, Brains = brains, Until = Time.time + seconds };
+        }
+
+        private void LateUpdate()
+        {
+            if (session != ClientGame.Current)
+            {
+                session = ClientGame.Current;
+                stunned.Clear();
+                drained.Clear();
+                servos.Clear();
+                known.Clear();
+                unlocked.Clear();
+                fabricator = null;
+            }
+            if (!PhotonNetwork.IsMasterClient) { stunned.Clear(); return; }
+            if (stunned.Count > 0)
+                foreach (int id in new List<int>(stunned.Keys))
+                {
+                    Stunned s = stunned[id];
+                    bool alive = Targets.Alive(s.Ship);
+                    if (alive && Time.time < s.Until)
+                    {
+                        if (Time.time < s.NextHold) continue;
+                        s.NextHold = Time.time + 0.5f;
+                        s.Ship.SetFixedDurationVelocity(Vector3.zero, 0.6f);
+                        continue;
+                    }
+                    foreach (NpcAI brain in s.Brains) if (alive && brain != null) brain.enabled = true;
+                    stunned.Remove(id);
+                }
+            if (Time.time < nextUnlockCheck) return;
+            nextUnlockCheck = Time.time + 1f;
+            try { Unlock(); }
+            catch (Exception e)
+            {
+                if (!loggedUnlockError) Plugin.Log.LogError("Could not unlock a blueprint: " + e);
+                loggedUnlockError = true;
+            }
+        }
+
+        // ---- Blueprints
+
+        private void Unlock()
+        {
+            ClientGame game = ClientGame.Current;
+            if (game == null || game.PlayerShip == null || game.Players == null) return;
+            if (fabricator == null)
+            {
+                fabricator = game.PlayerShip.GetModule<FabricatorModule>();
+                if (fabricator == null) fabricator = game.PlayerShip.GetComponentInChildren<FabricatorModule>();
+                unlocked.Clear();
+                if (fabricator == null) return;
+            }
+            // Things that are carried but not used yet count as found too
+            foreach (CrewMember member in game.Players)
+            {
+                if (member == null) continue;
+                if (Items.IsWeapon(member.Payload, out Kind kind, out int mark))
+                    for (int m = 1; m <= Mathf.Min(3, mark + 1); m++) known.Add(Items.Guid(kind, m));
+                if (Items.IsImplant(member.Payload, out Implant implant)) known.Add(Items.Guid(implant));
+            }
+            foreach (GUIDUnion guid in known)
+                if (unlocked.Add(guid)) fabricator.TryAddItemToSharedUnlockPool(guid, FabricatorModule.ItemUnlockType.Recycle);
+        }
+    }
+}
