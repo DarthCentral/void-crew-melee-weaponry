@@ -1,0 +1,420 @@
+using CG.Game;
+using CG.Game.Player;
+using CG.Objects;
+using Photon.Pun;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using VoidMelee.Voidclaw;
+
+namespace VoidMelee
+{
+    /// <summary>Which mouse buttons count for the weapon this frame.</summary>
+    internal struct Buttons { public bool LeftHeld, Right, Middle; }
+
+    /// <summary>What one weapon does while you wield it. Damage is dealt by the host.</summary>
+    internal abstract class Weapon
+    {
+        protected Arsenal Arsenal => Arsenal.Instance;
+        internal abstract byte EquipAnimation { get; }
+        internal abstract void Tick(LocalPlayer player, Camera camera, Buttons buttons);
+        internal virtual void Always(LocalPlayer player) { }
+        internal virtual void Late(LocalPlayer player) { }
+        internal virtual void Cancel(LocalPlayer player) { }
+        internal virtual void Draw(Camera camera, GUIStyle style, float scale) { }
+        internal abstract string Status();
+        protected static string Wait(float ready) => Time.time >= ready ? "ready" : $"{Mathf.CeilToInt(ready - Time.time)}s";
+    }
+
+    /// <summary>The weapon you have equipped. It is not in your hands, so you can carry something else as well.</summary>
+    public class Arsenal : MonoBehaviour
+    {
+        internal static Arsenal Instance;
+        internal static Kind Kind { get; private set; }
+        internal static int Mark { get; private set; }
+        /// <summary>True while the weapon is out: equipped, alive and in space.</summary>
+        internal static bool Active { get; private set; }
+
+        internal readonly HammerController Hammer = new HammerController();
+        private Weapon[] weapons;
+        private Weapon Current => Kind == Kind.None ? null : weapons[(int)Kind - 1];
+
+        private ClientGame session;
+        private CarryableObject lastHeld;
+        private readonly Dictionary<int, int> shellsIn = new Dictionary<int, int>(); // Shells left in hammers you put down
+        private int skip;
+        private bool busy, loggedError;
+        private Kind returning;
+        private int returningMark, returningShells;
+        private bool returnToHand;
+        private float nextShare;
+
+        private GameObject holder;
+        private IRig rig;
+        private Kind rigKind;
+        private int rigMark;
+        private GUIStyle style;
+        private string notice;
+        private float noticeEnd;
+
+        private void Awake()
+        {
+            Instance = this;
+            weapons = new Weapon[] { new ClawController(), new SwordController(), Hammer };
+        }
+
+        internal static bool InSpace(LocalPlayer player) => player != null && !player.IsDead && player.Locomotion != null && player.Locomotion.ZonedSpacePlatform == null;
+
+        internal void Notice(string text) { notice = text; noticeEnd = Time.time + 3f; }
+
+        private void Update()
+        {
+            try { Tick(); }
+            catch (Exception e)
+            {
+                if (!loggedError) Plugin.Log.LogError("Weapon stopped working: " + e);
+                loggedError = true;
+                try { Current?.Cancel(LocalPlayer.Instance); } catch (Exception) { /* Already reported */ }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            LocalPlayer player = LocalPlayer.Instance;
+            if (player != null) Current?.Late(player);
+        }
+
+        private void Tick()
+        {
+            LocalPlayer player = LocalPlayer.Instance;
+            if (ClientGame.Current != session)
+            {
+                // A new run starts with nothing
+                session = ClientGame.Current;
+                Weapon old = Current;
+                Kind = Kind.None;
+                shellsIn.Clear();
+                lastHeld = null;
+                Implants.Reset();
+                CrewWeapons.Clear();
+                old?.Cancel(player);
+            }
+            Implants.Tick(player);
+            Body.Tick(player);
+            if (player == null) { Active = false; UpdateView(null); return; }
+            if (player.IsDead && Kind != Kind.None) PutAway(player, false);
+
+            // The cursor is free whenever a menu, terminal or the chat is open.
+            bool canUse = Cursor.lockState == CursorLockMode.Locked && !player.IsInTerminal && !player.IsDead;
+            UpdateEquipping(player, canUse);
+
+            Active = Kind != Kind.None && InSpace(player);
+            Camera camera = Camera.main;
+            UpdateView(Active ? camera : null);
+            foreach (Weapon weapon in weapons) weapon.Always(player);
+            if (canUse && Kind == Kind.SiegeHammer && BepInEx.UnityInput.Current.GetKeyDown(Plugin.ReloadKey.Value)) Hammer.Reload(player, true);
+
+            if (!Active) { Current?.Cancel(player); return; }
+            if (camera == null) return;
+            var buttons = new Buttons();
+            Mouse mouse = Mouse.current;
+            if (canUse && mouse != null)
+            {
+                // Looking at something you can pick up: the click belongs to that
+                bool overItem = player.RaycastHandler != null && player.RaycastHandler.Current != null;
+                buttons.LeftHeld = mouse.leftButton.isPressed && !overItem;
+                buttons.Right = mouse.rightButton.wasPressedThisFrame;
+                buttons.Middle = mouse.middleButton.wasPressedThisFrame;
+                if (player.Payload != null && BepInEx.UnityInput.Current.GetKeyDown(Plugin.DropKey.Value)) player.ReleaseCarryable();
+            }
+            Current.Tick(player, camera, buttons);
+        }
+
+        // ---- Equipping
+
+        private void UpdateEquipping(LocalPlayer player, bool canUse)
+        {
+            CarryableObject held = player.Payload;
+            bool pressed = canUse && BepInEx.UnityInput.Current.GetKeyDown(Plugin.EquipKey.Value);
+            if (busy) return;
+            if (held != lastHeld)
+            {
+                lastHeld = held;
+                if (held != null && held.ViewID != skip && Kind == Kind.None && Plugin.EquipOnPickup.Value && Items.IsWeapon(held, out Kind kind, out int mark))
+                {
+                    StartCoroutine(Equip(player, held, kind, mark));
+                    return;
+                }
+                if (held != null) skip = 0; // Picking the same one up again equips it
+            }
+            if (!pressed) { ShareNow(false); return; }
+            if (held != null && Items.IsImplant(held, out Implant implant))
+            {
+                if (Implants.Count(implant) >= Implants.Most) Notice("You already have 3 of these");
+                else StartCoroutine(Install(player, held, implant));
+            }
+            else if (Kind != Kind.None) PutAway(player, true);
+            else if (held != null && Items.IsWeapon(held, out Kind kind, out int mark)) StartCoroutine(Equip(player, held, kind, mark));
+        }
+
+        private IEnumerator Equip(LocalPlayer player, CarryableObject item, Kind kind, int mark)
+        {
+            busy = true;
+            int id = item.ViewID;
+            yield return Use(player, item, id);
+            busy = false;
+            if (!used) yield break;
+            Kind = kind;
+            Mark = mark;
+            int full = HammerController.Capacity(mark);
+            Hammer.Shells = shellsIn.TryGetValue(id, out int left) ? Mathf.Min(left, full) : full;
+            shellsIn.Remove(id);
+            ShareNow(true);
+        }
+
+        private IEnumerator Install(LocalPlayer player, CarryableObject item, Implant implant)
+        {
+            busy = true;
+            yield return Use(player, item, item.ViewID);
+            busy = false;
+            if (!used) yield break;
+            Implants.Add(player, implant);
+            ClawNet.ToHost(ClawOp.LearnImplant, (byte)implant);
+            Notice(Implants.Name(implant) + " installed");
+            ShareNow(true);
+        }
+
+        private bool used;
+
+        /// <summary>Lets go of an item and removes it from the game for everyone.</summary>
+        private IEnumerator Use(LocalPlayer player, CarryableObject item, int id)
+        {
+            used = false;
+            player.ReleaseCarryable();
+            float limit = Time.time + 2f;
+            while (player.Payload == item && item != null && Time.time < limit) yield return null;
+            if (item == null || player == null || player.Payload == item) yield break;
+            yield return new WaitForSeconds(0.1f); // Lets the release finish on every computer
+            if (item == null || item.IsBeingCarried) yield break; // Someone else was quicker
+            used = true;
+            ClawNet.ToAll(ClawOp.Consume, id);
+        }
+
+        /// <summary>Turns the weapon back into an item.</summary>
+        internal void PutAway(LocalPlayer player, bool toHand)
+        {
+            Current?.Cancel(player);
+            returning = Kind;
+            returningMark = Mark;
+            returningShells = Hammer.Shells;
+            returnToHand = toHand && player.Payload == null;
+            Kind = Kind.None;
+            ShareNow(true);
+            Vector3 at = player.transform.position + player.transform.up * 1.1f + player.transform.forward * 0.7f;
+            ClawNet.ToHost(ClawOp.Return, (byte)returning, returningMark, at);
+        }
+
+        /// <summary>The host made the item for the weapon that you put away.</summary>
+        internal void Returned(int viewId)
+        {
+            if (returning == Kind.None) return;
+            if (viewId < 0)
+            {
+                // It could not be made, so keep the weapon rather than lose it
+                Kind = returning;
+                Mark = returningMark;
+                returning = Kind.None;
+                Notice("Could not put it away here");
+                ShareNow(true);
+                return;
+            }
+            if (returning == Kind.SiegeHammer) shellsIn[viewId] = returningShells;
+            returning = Kind.None;
+            skip = viewId;
+            if (returnToHand) StartCoroutine(TakeInHand(viewId));
+        }
+
+        private static IEnumerator TakeInHand(int viewId)
+        {
+            float limit = Time.time + 3f;
+            while (PhotonView.Find(viewId) == null && Time.time < limit) yield return null;
+            yield return null;
+            PhotonView view = PhotonView.Find(viewId);
+            CarryableObject item = view != null ? view.GetComponent<CarryableObject>() : null;
+            LocalPlayer player = LocalPlayer.Instance;
+            if (item != null && player != null && !player.IsDead && player.Payload == null && !item.IsBeingCarried) player.TryInsertCarryable(item);
+        }
+
+        /// <summary>Tells the crew what you wield. Repeated now and then for people who join later.</summary>
+        private void ShareNow(bool now)
+        {
+            if (!now && (Time.time < nextShare || (Kind == Kind.None && Implants.Count(Implant.Servo) == 0))) return;
+            nextShare = Time.time + 8f;
+            if (PhotonNetwork.InRoom) ClawNet.ToAll(ClawOp.Wield, (byte)Kind, Mark, Implants.Count(Implant.Servo));
+        }
+
+        // ---- What you see
+
+        /// <summary>Plays an animation in your view and on the weapon that your crew mates see.</summary>
+        internal void Animate(byte mode)
+        {
+            if (rig != null) rig.Play(mode);
+            ClawNet.ShareAnimation(mode);
+        }
+
+        private void UpdateView(Camera camera)
+        {
+            if (camera == null)
+            {
+                if (holder != null) holder.SetActive(false);
+                return;
+            }
+            bool fresh = false;
+            if (holder == null || rigKind != Kind || rigMark != Mark)
+            {
+                if (holder != null) Destroy(holder);
+                holder = new GameObject("VoidMeleeView");
+                GameObject model = Rigs.Build(Kind, Mark);
+                model.transform.SetParent(holder.transform, false);
+                rig = model.GetComponent<IRig>();
+                rig.FirstPerson = true;
+                rigKind = Kind;
+                rigMark = Mark;
+                foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                fresh = true;
+            }
+            if (!holder.activeSelf) { holder.SetActive(true); fresh = true; }
+            if (holder.transform.parent != camera.transform)
+            {
+                holder.transform.SetParent(camera.transform, false);
+                bool claw = Kind == Kind.Voidclaw, sword = Kind == Kind.Thunderbringer;
+                holder.transform.localPosition = claw ? new Vector3(0.23f, -0.17f, 0.56f) : sword ? new Vector3(0.27f, -0.27f, 0.50f) : new Vector3(0.27f, -0.23f, 0.55f);
+                holder.transform.localRotation = claw ? Quaternion.Euler(-13f, -13f, 0f) : sword ? Quaternion.Euler(-48f, -14f, 12f) : Quaternion.Euler(-4f, -7f, 0f);
+            }
+            if (fresh) Animate(Current.EquipAnimation);
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            LocalPlayer player = LocalPlayer.Instance;
+            if (player == null) return;
+            if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            float s = Screen.height / 1080f;
+            style.fontSize = Mathf.RoundToInt(17 * s);
+            Color color = Kind == Kind.Thunderbringer ? new Color(1f, 0.62f, 0.55f) : Kind == Kind.SiegeHammer ? new Color(0.92f, 0.94f, 1f) : new Color(0.60f, 0.78f, 1f);
+
+            Camera camera = Camera.main;
+            if (Active && camera != null)
+            {
+                Current.Draw(camera, style, s);
+                style.normal.textColor = color;
+                GUI.Label(new Rect(0, Screen.height - 150 * s, Screen.width, 60 * s), Current.Status(), style);
+            }
+            string hint = Time.time < noticeEnd ? notice : null;
+            if (hint == null && !busy && player.Payload != null && Items.IsImplant(player.Payload, out _)) hint = $"{Plugin.EquipKey.Value.ToString().Replace("Alpha", "")}: install";
+            if (hint == null) return;
+            style.normal.textColor = color;
+            GUI.Label(new Rect(0, Screen.height - 210 * s, Screen.width, 40 * s), hint, style);
+        }
+    }
+
+    /// <summary>Holds your body still or moves it, without the game treating it as a crash.</summary>
+    internal static class Body
+    {
+        private static bool held, waiting, oldNoMove, oldNoCollide, oldImpact;
+        private static float restoreAt;
+
+        internal static void Hold(LocalPlayer player)
+        {
+            if (held) return;
+            CustomCharacterLocomotion body = player.Locomotion;
+            oldNoMove = body.DisableMovement;
+            oldNoCollide = body.IgnoreCollisions;
+            if (!waiting) oldImpact = body.AllowImpactDamage;
+            held = true;
+            waiting = false;
+            body.AllowImpactDamage = false;
+            body.IgnoreCollisions = true;
+            body.DisableMovement = true;
+            player.Velocity = Vector3.zero;
+        }
+
+        internal static void LetGo(LocalPlayer player)
+        {
+            if (!held) return;
+            held = false;
+            waiting = true;
+            restoreAt = Time.time + 2f; // Grace, so that brushing a hull on the way out does not hurt
+            if (player == null || player.Locomotion == null) { waiting = false; return; }
+            player.Locomotion.DisableMovement = oldNoMove;
+            player.Locomotion.IgnoreCollisions = oldNoCollide;
+            player.Velocity = Vector3.zero;
+        }
+
+        internal static void Tick(LocalPlayer player)
+        {
+            if (!waiting || Time.time < restoreAt) return;
+            waiting = false;
+            if (player != null && player.Locomotion != null) player.Locomotion.AllowImpactDamage = oldImpact;
+        }
+    }
+
+    /// <summary>The weapons that you see your crew mates holding.</summary>
+    public class CrewWeapons : MonoBehaviour
+    {
+        private class Shown { public Kind Kind; public int Mark; public GameObject Model; public IRig Rig; public Transform Hand; }
+        private static readonly Dictionary<int, Shown> crew = new Dictionary<int, Shown>();
+
+        internal static void Set(int actor, Kind kind, int mark)
+        {
+            if (crew.TryGetValue(actor, out Shown old))
+            {
+                if (old.Kind == kind && old.Mark == mark) return;
+                if (old.Model != null) Destroy(old.Model);
+                crew.Remove(actor);
+            }
+            if (kind == Kind.None || actor == PhotonNetwork.LocalPlayer.ActorNumber) return;
+            crew[actor] = new Shown { Kind = kind, Mark = mark };
+        }
+
+        internal static void Play(int actor, byte mode)
+        {
+            if (crew.TryGetValue(actor, out Shown shown) && shown.Rig != null) shown.Rig.Play(mode);
+        }
+
+        internal static void Clear()
+        {
+            foreach (Shown shown in crew.Values) if (shown.Model != null) Destroy(shown.Model);
+            crew.Clear();
+        }
+
+        private void LateUpdate()
+        {
+            if (crew.Count == 0 || ClientGame.Current == null) return;
+            foreach (KeyValuePair<int, Shown> entry in crew)
+            {
+                Shown shown = entry.Value;
+                CG.Game.Player.Player person = ClientGame.Current.GetPlayerCharacterByActorNumber(entry.Key);
+                bool visible = person != null && !person.IsDead;
+                if (shown.Model != null && shown.Model.activeSelf != visible) shown.Model.SetActive(visible);
+                if (!visible) continue;
+                if (shown.Model == null)
+                {
+                    shown.Model = new GameObject("CrewWeapon");
+                    GameObject model = Rigs.Build(shown.Kind, shown.Mark);
+                    model.transform.SetParent(shown.Model.transform, false);
+                    shown.Rig = model.GetComponent<IRig>();
+                }
+                if (shown.Hand == null)
+                    foreach (Animator animator in person.GetComponentsInChildren<Animator>())
+                        if (animator.isHuman && (shown.Hand = animator.GetBoneTransform(HumanBodyBones.RightHand)) != null) break;
+                Transform body = person.transform;
+                Vector3 at = shown.Hand != null ? shown.Hand.position : body.position + body.up * 1.1f + body.right * 0.35f + body.forward * 0.3f;
+                shown.Model.transform.SetPositionAndRotation(at, body.rotation * Quaternion.Euler(shown.Kind == Kind.Thunderbringer ? -40f : -5f, 0f, 0f));
+            }
+        }
+    }
+}

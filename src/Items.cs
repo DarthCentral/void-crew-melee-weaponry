@@ -1,0 +1,228 @@
+using CG.Objects;
+using Gameplay.Utilities;
+using HarmonyLib;
+using RuntimeAssets;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using VC.Common;
+using VC.Common.Carryables;
+using VC.Common.CoreData;
+using VoidMelee.Model;
+using Object = UnityEngine.Object;
+
+namespace VoidMelee
+{
+    public enum Kind : byte { None, Voidclaw, Thunderbringer, SiegeHammer }
+    public enum Implant { Health, Oxygen, Thrusters, Servo }
+    public enum Relic { VoidPact, BloodPrice, StormConduit, OverpackedShells, EventHorizon }
+
+    /// <summary>Adds everything as real items: found as loot, carried by hand and built at the fabricator.</summary>
+    internal static class Items
+    {
+        private class Entry { public string Id; public GUIDUnion Guid; public Func<string, VoidCrewAsset> Make; public bool Added; }
+
+        // These must never change, or saved items would be lost.
+        private const string Prefix = "7c1f5b0e9a3d4e62b8d1a0c47e5f90";
+        private static readonly Entry[,] weapons = new Entry[3, 3];
+        private static readonly Entry[] implants = new Entry[4], relics = new Entry[5];
+        private static readonly List<Entry> all = new List<Entry>();
+
+        static Items()
+        {
+            Entry New(int number, Func<string, VoidCrewAsset> make)
+            {
+                string id = Prefix + number.ToString("00");
+                var entry = new Entry { Id = id, Guid = new GUIDUnion(id), Make = make };
+                all.Add(entry);
+                return entry;
+            }
+            for (int k = 0; k < 3; k++)
+                for (int m = 0; m < 3; m++)
+                {
+                    int kind = k + 1, mark = m + 1;
+                    weapons[k, m] = New(k * 10 + mark, id => Weapon(id, (Kind)kind, mark));
+                }
+            for (int i = 0; i < implants.Length; i++) { int n = i; implants[i] = New(31 + i, id => MakeImplant(id, (Implant)n)); }
+            for (int i = 0; i < relics.Length; i++) { int n = i; relics[i] = New(41 + i, id => MakeRelic(id, (Relic)n)); }
+        }
+
+        internal static bool Loaded => all.TrueForAll(e => e.Added);
+
+        internal static GUIDUnion Guid(Kind kind, int mark) => weapons[(int)kind - 1, mark - 1].Guid;
+        internal static GUIDUnion Guid(Implant implant) => implants[(int)implant].Guid;
+
+        internal static bool IsWeapon(CarryableObject item, out Kind kind, out int mark)
+        {
+            kind = Kind.None;
+            mark = 0;
+            if (item == null) return false;
+            for (int k = 0; k < 3; k++)
+                for (int m = 0; m < 3; m++)
+                    if (item.ContainerGuid.Equals(weapons[k, m].Guid)) { kind = (Kind)(k + 1); mark = m + 1; return true; }
+            return false;
+        }
+
+        internal static bool IsImplant(CarryableObject item, out Implant implant)
+        {
+            int i = Find(item, implants);
+            implant = (Implant)Mathf.Max(0, i);
+            return i >= 0;
+        }
+
+        internal static bool IsRelic(CarryableObject item, out Relic relic)
+        {
+            int i = Find(item, relics);
+            relic = (Relic)Mathf.Max(0, i);
+            return i >= 0;
+        }
+
+        private static int Find(CarryableObject item, Entry[] list) => item == null ? -1 : Array.FindIndex(list, e => item.ContainerGuid.Equals(e.Guid));
+        /// <summary>One at a time, so that one bad item does not stop the others.</summary>
+        internal static void Load()
+        {
+            foreach (Entry entry in all)
+            {
+                if (entry.Added) continue;
+                VoidCrewAsset asset = null;
+                try
+                {
+                    asset = entry.Make(entry.Id);
+                    RuntimeAssetsAPI.LoadAsset(asset, entry.Guid);
+                    entry.Added = true;
+                    Plugin.Log.LogInfo($"Added {asset.Name}.");
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogError($"Could not add item {entry.Id}: {e}");
+                    if (asset != null) Object.Destroy(asset.gameObject);
+                }
+            }
+        }
+
+        // ---- Making items
+
+        private static GameObject Root(string name, GameObject model, Vector3 centre, Vector3 size, out BoxCollider box)
+        {
+            // Kept inactive so that nothing on it starts running until the game makes a copy.
+            var root = new GameObject(name);
+            root.SetActive(false);
+            Object.DontDestroyOnLoad(root);
+            model.transform.SetParent(root.transform, false);
+            box = root.AddComponent<BoxCollider>();
+            box.center = centre;
+            box.size = size;
+            return root;
+        }
+
+        private static VoidCrewAsset Describe(GameObject root, string id, string name, string text, Sprite icon)
+        {
+            var asset = root.AddComponent<VoidCrewAsset>();
+            AccessTools.Field(typeof(VoidCrewAsset), "assetGuid")?.SetValue(asset, id);
+            asset.Name = name;
+            asset.Description = text;
+            asset.Icon = icon;
+            return asset;
+        }
+
+        private static void Craft(GameObject root, int cost)
+        {
+            root.AddComponent<VC.Common.CraftableItem>().Config = new CraftableItemConfig
+            {
+                Cost = cost,
+                RecycleValue = cost / 2,
+                RequiredFabricatorLevel = 0,
+                AvailableInGameModes = 0, // No free blueprint. The host unlocks it once one has been found.
+                CanBeRecycled = true
+            };
+        }
+
+        private static void Loot(GameObject root, int weight, SectorDifficulty reward, LootRarities rarity, params ItemDropCategory[] places)
+        {
+            var loot = root.AddComponent<LootTableItem>();
+            loot.SectorCompletionReward = weight == 0 ? new SectorCompletionReward[0] : new[]
+            {
+                new SectorCompletionReward { Weight = weight, Amount = 1, Chapters = new[] { 0, 1 }, EncounterDifficulty = reward }
+            };
+            loot.DropTableEntries = Array.ConvertAll(places, where => new DropTableEntry
+            {
+                Amount = 1, Rarity = rarity, DropCategory = where, LocationType = LootSpawnLocationType.Floating | LootSpawnLocationType.Chest
+            });
+        }
+
+        private static VoidCrewAsset Weapon(string id, Kind kind, int mark)
+        {
+            GameObject model = Rigs.Build(kind, mark);
+            Vector3 centre = kind == Kind.Voidclaw ? new Vector3(0f, 0f, -0.05f) : kind == Kind.Thunderbringer ? new Vector3(0f, 0f, 0.42f) : new Vector3(0f, 0f, -0.08f);
+            Vector3 size = kind == Kind.Voidclaw ? new Vector3(0.24f, 0.22f, 0.66f) : kind == Kind.Thunderbringer ? new Vector3(0.34f, 0.10f, 1.30f) : new Vector3(0.28f, 0.28f, 0.76f);
+            GameObject root = Root(kind + "Mk" + mark, model, centre, size, out BoxCollider box);
+
+            string text =
+                kind == Kind.Voidclaw ? "A gauntlet held together by tendrils of void. Killing with it restores health and oxygen.\nRight click: warp onto the enemy nearest your crosshair and dig in.\nLeft click: slash."
+                    + (mark == 3 ? "\nMiddle click while latched: Singularity." : "")
+                : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic. Scavengers can grapple up to 2 km.\nLeft click: slash.\nRight click: impale, which shuts a ship down."
+                    + (mark == 3 ? "\nMiddle click: Storm." : "")
+                : "An arm-mounted hydraulic ram.\nLeft click: punch.\nRight click: lunge (1 shell).\nMiddle click: discharge every shell.\nReload at a crate of heavy caliber.";
+            string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
+            VoidCrewAsset asset = Describe(root, id, name, text + "\nPick up to equip. 1 puts it away.",
+                kind == Kind.Voidclaw ? LoadIcon($"voidclaw{mark}.png") : Icons.Draw(Rigs.Parts(kind, mark)));
+
+            var carry = root.AddComponent<CarryableBaseAsset>();
+            carry.OverrideCollider = box;
+            carry.OverrideRenderer = model.GetComponentInChildren<Renderer>(true);
+            Craft(root, Plugin.Cost[(int)kind - 1, mark - 1].Value);
+
+            SectorDifficulty reward = mark == 1 ? SectorDifficulty.All
+                : mark == 2 ? SectorDifficulty.Hard | SectorDifficulty.Insane | SectorDifficulty.Boss
+                : SectorDifficulty.Insane | SectorDifficulty.Boss;
+            if (mark == 1) Loot(root, 3, reward, LootRarities.Rare, ItemDropCategory.Wreck_Generic, ItemDropCategory.Wreck_Ambush, ItemDropCategory.Wreck_METEM);
+            else Loot(root, 4 - mark, reward, mark == 2 ? LootRarities.Epic : LootRarities.Legendary, ItemDropCategory.Wreck_METEM);
+            return asset;
+        }
+
+        private static VoidCrewAsset MakeImplant(string id, Implant implant)
+        {
+            List<Part> parts = TrinketModel.Implant((int)implant);
+            GameObject model = Rigs.Assemble(parts);
+            GameObject root = Root("Implant" + implant, model, Vector3.zero, new Vector3(0.22f, 0.22f, 0.30f), out BoxCollider box);
+            VoidCrewAsset asset = Describe(root, id, Implants.Name(implant), Implants.Text(implant) + "\nHold it and press 1 to install. Up to 3 of each, for this run.", Icons.Draw(parts));
+            var carry = root.AddComponent<CarryableBaseAsset>();
+            carry.OverrideCollider = box;
+            carry.OverrideRenderer = model.GetComponentInChildren<Renderer>(true);
+            Craft(root, Plugin.ImplantCost.Value);
+            Loot(root, 3, SectorDifficulty.All, LootRarities.Rare, ItemDropCategory.Wreck_Generic, ItemDropCategory.Wreck_METEM);
+            return asset;
+        }
+
+        private static VoidCrewAsset MakeRelic(string id, Relic relic)
+        {
+            List<Part> parts = TrinketModel.Relic((int)relic);
+            GameObject model = Rigs.Assemble(parts);
+            GameObject root = Root("Relic" + relic, model, Vector3.zero, new Vector3(0.24f, 0.24f, 0.34f), out BoxCollider box);
+            VoidCrewAsset asset = Describe(root, id, Relics.Name(relic), Relics.Text(relic), Icons.Draw(parts));
+            var carry = root.AddComponent<CarryableStatModAsset>();
+            carry.OverrideCollider = box;
+            carry.OverrideRenderer = model.GetComponentInChildren<Renderer>(true);
+            carry.IsRelic = true;
+            // The game's own writer makes the text, so it is always in the form that the game reads.
+            carry.StatModsDescription = StatModJsonUtils.ToJson(Relics.ShipCost(relic), true);
+            Loot(root, 0, SectorDifficulty.All, LootRarities.Epic, ItemDropCategory.Relics);
+            return asset;
+        }
+
+        private static Sprite LoadIcon(string name)
+        {
+            using (Stream stream = typeof(Items).Assembly.GetManifestResourceStream(name))
+            {
+                if (stream == null) return null;
+                var bytes = new byte[stream.Length];
+                int read = 0;
+                while (read < bytes.Length) read += stream.Read(bytes, read, bytes.Length - read);
+                var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+                texture.LoadImage(bytes);
+                return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            }
+        }
+    }
+}

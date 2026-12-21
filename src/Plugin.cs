@@ -1,0 +1,126 @@
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using System;
+using UnityEngine;
+using VoidManager;
+using VoidManager.MPModChecks;
+
+namespace VoidMelee
+{
+    [BepInPlugin(Guid, "Void Melee", Version)]
+    [BepInProcess("Void Crew.exe")]
+    [BepInDependency("VoidCrewModdingTeam.VoidManager")]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "pierregloiselle.VoidMelee";
+        public const string Version = "0.3.0"; // Keep in step with package/manifest.json
+
+        internal static ManualLogSource Log;
+        internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
+        internal static ConfigEntry<int> ImplantCost;
+        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, DischargeDamage;
+        internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
+        internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
+        internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, StormDamage, StormRange, StormCooldown;
+        internal static ConfigEntry<float> PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
+        internal static ConfigEntry<float> Glow;
+        internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup;
+        internal static ConfigEntry<KeyCode> EquipKey, DropKey, ReloadKey;
+
+        private int loadAttempts;
+        private float nextLoad;
+
+        private ConfigEntry<float>[] PerMark(string section, string name, string text, params float[] values)
+        {
+            var made = new ConfigEntry<float>[3];
+            for (int i = 0; i < 3; i++) made[i] = Config.Bind(section, $"{name}Mk{i + 1}", values[i], text);
+            return made;
+        }
+
+        private void Awake()
+        {
+            Log = Logger;
+            int[] cost = { 15, 20, 35 };
+            string[] prefix = { "", "Thunderbringer", "SiegeHammer" }; // The Voidclaw keeps its old names, so old config files still work
+            for (int k = 0; k < 3; k++)
+                for (int i = 0; i < 3; i++)
+                    Cost[k, i] = Config.Bind("Fabricator", $"{prefix[k]}CostMk{i + 1}", cost[i], "Scrap (alloys) needed. Everyone in the lobby should use the same value.");
+            ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
+
+            const string claw = "Voidclaw", sword = "Thunderbringer", hammer = "Siege Hammer";
+            TearDamage = PerMark(claw, "TearDamagePerSecond", "Damage per second when you first latch on. It climbs to triple over 20 seconds, and drained shields are added on top.", 40f, 65f, 100f);
+            BlastDamage = PerMark(claw, "DeathBlastDamage", "Damage of the void explosion when your target dies.", 40f, 60f, 90f);
+            WarpRange = Config.Bind(claw, "WarpRange", 1500f, "Metres.");
+            WarpAngle = Config.Bind(claw, "WarpAimAngle", 25f, "How far from your crosshair, in degrees, an enemy can be.");
+            WarpCooldown = Config.Bind(claw, "WarpCooldown", 30f, "Seconds.");
+            BlastRadius = Config.Bind(claw, "DeathBlastRadius", 60f, "Metres.");
+            BlastHurtsCrew = Config.Bind(claw, "DeathBlastHurtsCrew", true, "The explosion hurts everything except you, including your ship and crew mates.");
+            KillHealth = Config.Bind(claw, "KillHealth", 35f, "Health you get back when your target dies.");
+            KillOxygen = Config.Bind(claw, "KillOxygen", 0.35f, "Share of your oxygen that you get back when your target dies.");
+            SingularityCooldown = Config.Bind(claw, "SingularityCooldown", 90f, "Seconds.");
+            SingularitySeconds = Config.Bind(claw, "SingularitySeconds", 30f, "How long it grows before it collapses.");
+            SingularityRadius = Config.Bind(claw, "SingularityRadius", 70f, "Final size in metres.");
+            SingularityReach = Config.Bind(claw, "SingularityReach", 900f, "How far away it pulls at the end, in metres.");
+            SingularityDamage = Config.Bind(claw, "SingularityDamagePerSecond", 180f, "For enemies inside it.");
+            SingularityShipDamage = Config.Bind(claw, "SingularityShipDamagePerSecond", 4f, "For your own ship inside it.");
+            SingularityCrewDamage = Config.Bind(claw, "SingularityCrewDamagePerSecond", 6f, "For people inside it.");
+
+            SlashDamage = PerMark(sword, "SlashDamage", "Half energy, half kinetic. Impale does six times as much.", 70f, 105f, 150f);
+            GrappleRange = Config.Bind(sword, "GrappleRange", 2000f, "Range of the Scavenger's grapple in metres.");
+            ImpaleSeconds = Config.Bind(sword, "ImpaleDisableSeconds", 30f, "How long an impaled ship cannot move or shoot.");
+            ImpaleCooldown = Config.Bind(sword, "ImpaleCooldown", 25f, "Seconds.");
+            StormDamage = Config.Bind(sword, "StormDamage", 500f, "Damage to every enemy in range. Swarms are wiped out.");
+            StormRange = Config.Bind(sword, "StormRange", 3000f, "Metres.");
+            StormCooldown = Config.Bind(sword, "StormCooldown", 120f, "Seconds.");
+
+            PunchDamage = PerMark(hammer, "PunchDamage", "Kinetic. The shockwave does about a third as much.", 250f, 400f, 600f);
+            DischargeDamage = PerMark(hammer, "DischargeDamagePerShell", "Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.", 350f, 500f, 700f);
+            PunchInterval = Config.Bind(hammer, "PunchInterval", 1.8f, "Seconds between punches.");
+            ShockwaveRadius = Config.Bind(hammer, "ShockwaveRadius", 40f, "Metres.");
+            LungeDistance = Config.Bind(hammer, "LungeDistance", 400f, "Metres.");
+            ShrapnelRange = Config.Bind(hammer, "ShrapnelRange", 500f, "Metres.");
+            ShatterSeconds = Config.Bind(hammer, "ShatterSeconds", 20f, "How long a shattered ship cannot move and takes extra damage.");
+            ShatterBonus = Config.Bind(hammer, "ShatterDamageMultiplier", 1.5f, "Damage that a shattered ship takes from everything.");
+
+            Glow = Config.Bind("Look", "GlowStrength", 12f, "Brightness of the glowing parts.");
+            EquipKey = Config.Bind("Controls", "Equip", KeyCode.Alpha1, "Puts your weapon away, equips one that you carry, or installs a suit upgrade that you carry.");
+            EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
+            ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
+            DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
+
+            foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.ShatteredDamage) })
+            {
+                // One at a time, so that one broken by a game update does not stop the others.
+                try { Harmony.CreateAndPatchAll(patch, Guid); }
+                catch (Exception e) { Log.LogError($"{patch.Name} could not be applied: {e.Message}"); }
+            }
+            gameObject.AddComponent<Arsenal>();
+            gameObject.AddComponent<CrewWeapons>();
+            gameObject.AddComponent<Voidclaw.ClawHost>();
+            TryLoad();
+            Log.LogInfo($"Void Melee {Version} loaded.");
+        }
+
+        private void Update()
+        {
+            if (!Items.Loaded && loadAttempts < 6 && Time.realtimeSinceStartup > nextLoad) TryLoad();
+        }
+
+        private void TryLoad()
+        {
+            loadAttempts++;
+            nextLoad = Time.realtimeSinceStartup + 5f;
+            try { Items.Load(); }
+            catch (Exception e) { Log.LogError($"Could not add the items to the game (try {loadAttempts}): {e}"); }
+        }
+    }
+
+    public class VoidMeleePlugin : VoidPlugin
+    {
+        public override MultiplayerType MPType => MultiplayerType.All;
+        public override string Author => "pierregloiselle";
+        public override string Description => "Melee weapons for fighting outside the ship: the Voidclaw, the Thunderbringer and the Siege Hammer, with suit upgrades and relics.";
+    }
+}
