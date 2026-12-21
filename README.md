@@ -58,11 +58,12 @@ Half energy, half kinetic.
 | Use a crate of heavy caliber, or R while carrying one | Reload |
 
 ### Lifeweaver
-A support weapon that fights to heal your ship. It works alongside the welder: it only mends the hull damage that welding breaches cannot give back, and breaches still need fixing by hand.
+A support weapon that heals your ship, and the only one that also works inside the ship. It works alongside the welder: it only mends the hull damage that welding breaches cannot give back, and breaches still need fixing by hand.
 
 | Control | Action |
 |---|---|
-| Left click | Strike. Weaker than the other weapons, but the damage it does charges it: 1,200 damage for a full charge. |
+| Automatic | It charges by itself while equipped: full in 90 seconds at Mk I, about 77 at Mk II and 63 at Mk III. |
+| Left click | Strike. Weaker than the other weapons, but the damage it does charges it faster: 1,200 damage is a full charge. |
 | Right click, fully charged | Look at your ship, up to 1.5 km away, and pour a stream of light into it. It mends 6% of the hull over 4 seconds (15 second cooldown). |
 | Automatic | While you are out in space within 500 m of your ship, its shields recharge 2% faster every second. |
 | F or middle click (Mk 3) | Bulwark: refills every shield of your ship at once (90 second cooldown). |
