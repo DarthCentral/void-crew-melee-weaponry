@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.5
+- Siege Hammer: only a Mk 3 can discharge now, and it does 2,500 damage per shell instead of 700
+
 ## 0.3.4
 - Every mark now also improves range (+20%), attack speed (+15%) and cooldowns (-15%), not just damage
 - F puts your weapon away. 1 still works too
