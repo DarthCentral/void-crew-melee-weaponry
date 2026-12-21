@@ -128,6 +128,6 @@ namespace VoidMelee.Voidclaw
 
         internal override string Status() =>
             $"Voidclaw Mk {Arsenal.Mark}     Warp: {Wait(nextWarp)}" + (Arsenal.Mark == 3 ? $"     Singularity: {Wait(nextSingularity)}" : "")
-            + (latchedId == 0 ? "" : "\nTearing  (right click to let go" + (Arsenal.Mark == 3 && Time.time >= nextSingularity ? ", middle click for a singularity)" : ")"));
+            + (latchedId == 0 ? "" : "\nTearing  (right click to let go" + (Arsenal.Mark == 3 && Time.time >= nextSingularity ? ", F for a singularity)" : ")"));
     }
 }

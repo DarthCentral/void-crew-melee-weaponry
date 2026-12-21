@@ -368,7 +368,7 @@ namespace VoidMelee.Voidclaw
         private void Discharge(CrewMember wielder, int index, int shells, Vector3 eye, Vector3 forward, float power)
         {
             if (shells == 0 || index < 2) return; // Mk 3 only
-            float each = Plugin.DischargeDamage.Value * power, total = each * shells, reach = Marks.Range(index + 1), length = Plugin.ShrapnelRange.Value * reach, angle = Plugin.ConeAngle.Value;
+            float each = Plugin.DischargeDamage.Value * power, total = each * shells, reach = Marks.Range(index + 1), length = Plugin.ShrapnelRange.Value * reach, angle = Plugin.ConeAngle.Value + 8f; // A little wider than a punch
             (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, (SlashReach + 16f) * reach, 55f), eye);
             ClawNet.ToAll(ClawOp.ConeEffect, eye + forward, forward, length, angle);
             ClawNet.ToAll(ClawOp.ShrapnelEffect, eye + forward, forward, length, angle);
