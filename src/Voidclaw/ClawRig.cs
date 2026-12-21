@@ -23,6 +23,10 @@ namespace VoidMelee.Voidclaw
         private Vector3 restPosition;
         private Quaternion restRotation;
         private ClawFrame shown;
+        private Vector3 handMove, handTurn, wrist, handMoveSpeed, handTurnSpeed, wristSpeed;
+        private readonly float[] curlSpeed = new float[5];
+        private float spreadSpeed;
+        private bool primed;
 
         internal static GameObject Build(int mark)
         {
@@ -56,6 +60,7 @@ namespace VoidMelee.Voidclaw
             if (mode == next && ClawFrame.Duration(next) == 0f) return;
             mode = next;
             modeStart = Time.time;
+            if (next == ClawMode.Equip) primed = false; // Starts where the animation starts
         }
 
         private void Setup()
@@ -111,16 +116,30 @@ namespace VoidMelee.Voidclaw
             }
 
             ClawFrame target = ClawFrame.Evaluate(mode, t, life);
-            // Fast moves follow exactly. Everything else is blended, so that changes never snap.
+            // Springs instead of plain blends: the arm carries a swing a little past its end and settles,
+            // and each finger follows the one before it a moment later.
             float blend = length > 0f ? 1f - Mathf.Exp(-45f * dt) : 1f - Mathf.Exp(-16f * dt);
-            if (shown.Curl == null) shown = target;
+            float omega = mode != ClawMode.Idle ? 30f : 14f;
+            Vector3 breathMove = new Vector3(0.002f * Mathf.Sin(life * 0.75f), 0.005f * Mathf.Sin(life * 1.5f), 0.003f * Mathf.Sin(life * 0.85f + 1f));
+            Vector3 breathTurn = new Vector3(1.2f * Mathf.Sin(life * 1.5f + 0.5f), 0.7f * Mathf.Sin(life * 0.6f), 0.9f * Mathf.Sin(life * 0.75f));
+            Vector3 aimMove = Look.U(target.HandMove) + breathMove, aimTurn = Look.U(target.HandTurn) + breathTurn, aimWrist = Look.U(target.WristTurn);
+            if (shown.Curl == null || !primed)
+            {
+                shown = target;
+                shown.Curl = (float[])target.Curl.Clone();
+                handMove = aimMove; handTurn = aimTurn; wrist = aimWrist;
+                handMoveSpeed = handTurnSpeed = wristSpeed = Vector3.zero;
+                for (int i = 0; i < 5; i++) curlSpeed[i] = 0f;
+                spreadSpeed = 0f;
+                primed = true;
+            }
             else
             {
-                shown.HandMove = V3.Lerp(shown.HandMove, target.HandMove, blend);
-                shown.HandTurn = V3.Lerp(shown.HandTurn, target.HandTurn, blend);
-                shown.WristTurn = V3.Lerp(shown.WristTurn, target.WristTurn, blend);
-                for (int i = 0; i < 5; i++) shown.Curl[i] = Mathf.Lerp(shown.Curl[i], target.Curl[i], blend);
-                shown.Spread = Mathf.Lerp(shown.Spread, target.Spread, blend);
+                Spring.Step(ref handMove, ref handMoveSpeed, aimMove, omega, 0.62f, dt);
+                Spring.Step(ref handTurn, ref handTurnSpeed, aimTurn, omega * 0.9f, 0.55f, dt);
+                Spring.Step(ref wrist, ref wristSpeed, aimWrist, omega * 0.8f, 0.5f, dt); // The wrist trails the arm
+                for (int i = 0; i < 5; i++) Spring.Step(ref shown.Curl[i], ref curlSpeed[i], target.Curl[i], omega * (1.05f - 0.07f * i), 0.5f, dt);
+                Spring.Step(ref shown.Spread, ref spreadSpeed, target.Spread, omega * 0.8f, 0.6f, dt);
                 shown.CoreScale = Mathf.Lerp(shown.CoreScale, target.CoreScale, blend);
                 shown.OrbitSpeed = Mathf.Lerp(shown.OrbitSpeed, target.OrbitSpeed, blend);
                 shown.Glow = Mathf.Lerp(shown.Glow, target.Glow, blend);
@@ -128,16 +147,16 @@ namespace VoidMelee.Voidclaw
 
             if (FirstPerson)
             {
-                transform.localPosition = Look.U(shown.HandMove);
-                transform.localRotation = Quaternion.Euler(Look.U(shown.HandTurn));
+                transform.localPosition = handMove;
+                transform.localRotation = Quaternion.Euler(handTurn);
             }
             else
             {
                 // Held or dropped: the same moves, toned down so that it stays in the hand
-                transform.localPosition = restPosition + restRotation * Look.U(shown.HandMove * 0.6f);
-                transform.localRotation = restRotation * Quaternion.Euler(Look.U(shown.HandTurn * 0.7f));
+                transform.localPosition = restPosition + restRotation * (handMove * 0.6f);
+                transform.localRotation = restRotation * Quaternion.Euler(handTurn * 0.7f);
             }
-            if (hand != null) hand.localRotation = Quaternion.Euler(Look.U(shown.WristTurn));
+            if (hand != null) hand.localRotation = Quaternion.Euler(wrist);
             if (core != null)
             {
                 core.localScale = Vector3.one * shown.CoreScale;
