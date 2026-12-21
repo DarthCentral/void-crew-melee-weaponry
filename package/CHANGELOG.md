@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6
+- Siege Hammer: the shockwave is now a wide cone in front of you, 100 m long, or 400 m with a full charge (more with a Mk 2 or 3)
+- Siege Hammer: the shrapnel of a discharge spreads wider and reaches 800 m instead of 500 m, before the bonus of a Mk 3
+- Your weapon is tucked away while you carry, press or repair something, so it no longer looks like a third hand
+
 ## 0.3.5
 - Siege Hammer: only a Mk 3 can discharge now, and it does 2,500 damage per shell instead of 700
 
