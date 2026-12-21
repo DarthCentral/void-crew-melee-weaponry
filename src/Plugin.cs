@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.6"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.7"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -28,7 +28,7 @@ namespace VoidMelee
         internal static ConfigEntry<int> ChainJumps, ChargeShells;
         internal static ConfigEntry<float> DischargeDamage, ChargeSeconds, ChargePower, PunchInterval, ShockwaveLength, ConeAngle, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
         internal static ConfigEntry<float> Glow, DropChance, MarkRange, MarkSpeed, MarkCooldown;
-        internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked;
+        internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked, StartWithMk3;
         internal static ConfigEntry<KeyCode> EquipKey, UnequipKey, DropKey, ReloadKey;
 
         private int loadAttempts;
@@ -50,6 +50,7 @@ namespace VoidMelee
                 for (int i = 0; i < 3; i++)
                     Cost[k, i] = Config.Bind("Fabricator", $"{prefix[k]}CostMk{i + 1}", cost[i], "Scrap (alloys) needed. Everyone in the lobby should use the same value.");
             StartUnlocked = Config.Bind("Fabricator", "WeaponsUnlockedAtStart", true, "Every weapon can be built from the start of a run. The host decides. When off, you have to find one first.");
+            StartWithMk3 = Config.Bind("Fabricator", "Mk3WeaponsInShelf", true, "The host puts one Voidclaw, Thunderbringer and Siege Hammer, all Mk III, in the ship's storage shelf when the ship is loaded. Not when the ship already has them.");
             DropChance = Config.Bind("Loot", "EnemyDropChance", 0.04f, "Chance, from 0 to 1, that an enemy that can drop loot also drops one of these weapons. The host decides.");
             ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
 
