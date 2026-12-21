@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Lifeweaver: charges by itself while equipped (90 seconds at Mk I, faster at higher marks); hits still charge it faster
+- Lifeweaver: works inside the ship too. Clicks on buttons, levers and consoles are left alone
+
 ## 0.5.0
 - New weapon: the **Lifeweaver**, a scepter that heals your ship. Strikes charge it; a full charge mends the hull damage that welding cannot fix. Near your ship, its shields recharge faster. A Mk 3 can refill every shield at once (Bulwark). Built at the fabricator like the others, found as loot, and the storage shelf now starts with a Mk III one too
 - Thunderbringer: Storm reaches 4 km instead of 3 km, and its cooldown is 40 seconds instead of 120
