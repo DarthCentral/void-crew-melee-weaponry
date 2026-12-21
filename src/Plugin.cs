@@ -15,18 +15,18 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.4"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.5"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
         internal static ConfigEntry<int> ImplantCost;
-        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, DischargeDamage;
+        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage;
         internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
         internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
         internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
         internal static ConfigEntry<int> ChainJumps, ChargeShells;
-        internal static ConfigEntry<float> ChargeSeconds, ChargePower, PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
+        internal static ConfigEntry<float> DischargeDamage, ChargeSeconds, ChargePower, PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
         internal static ConfigEntry<float> Glow, DropChance, MarkRange, MarkSpeed, MarkCooldown;
         internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup, StartUnlocked;
         internal static ConfigEntry<KeyCode> EquipKey, UnequipKey, DropKey, ReloadKey;
@@ -91,7 +91,7 @@ namespace VoidMelee
             StormCooldown = Config.Bind(sword, "StormCooldown", 120f, "Seconds.");
 
             PunchDamage = PerMark(hammer, "PunchDamage", "Kinetic. The shockwave does about a third as much.", 250f, 400f, 600f);
-            DischargeDamage = PerMark(hammer, "DischargeDamagePerShell", "Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.", 350f, 500f, 700f);
+            DischargeDamage = Config.Bind(hammer, "DischargeDamagePerShellMk3", 2500f, "Mk 3 only. Kinetic, for every shell that was loaded. The shrapnel does a bit over half as much.");
             PunchInterval = Config.Bind(hammer, "PunchInterval", 1.8f, "Seconds between punches.");
             ChargeShells = Config.Bind(hammer, "ChargeMaxShells", 4, "The most shells that a charged punch can use.");
             ChargeSeconds = Config.Bind(hammer, "ChargeSecondsPerShell", 0.55f, "How long to hold the button for each shell.");
@@ -123,6 +123,11 @@ namespace VoidMelee
             {
                 if (LungeDistance.Value == 400f) LungeDistance.Value = 550f;
                 defaults.Value = 2;
+            }
+            if (defaults.Value < 3)
+            {
+                if (DischargeDamage.Value == 700f) DischargeDamage.Value = 2500f;
+                defaults.Value = 3;
             }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),

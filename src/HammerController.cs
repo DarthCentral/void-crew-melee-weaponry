@@ -43,6 +43,7 @@ namespace VoidMelee
 
             if (buttons.Middle)
             {
+                if (Arsenal.Mark < 3) { Arsenal.Notice("Only a Mk 3 can discharge."); return; }
                 if (Shells == 0) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
                 discharging = Shells;
                 Shells = 0;
