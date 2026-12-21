@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+- F puts your weapon away. 1 still works too
+- Siege Hammer: the lunge goes 550 m instead of 400 m, and is faster to match
+- Fixed an error that could happen when going in or out of a ship after using up an item
+
 ## 0.3.3
 - Siege Hammer: hold left click to charge the punch. It uses up to 4 shells for up to 9 times the damage and a shockwave that reaches 4 times as far
 
