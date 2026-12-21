@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.3.0"; // Keep in step with package/manifest.json
+        public const string Version = "0.3.1"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[3, 3];
@@ -23,7 +23,9 @@ namespace VoidMelee
         internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, DischargeDamage;
         internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
-        internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, StormDamage, StormRange, StormCooldown;
+        internal static ConfigEntry<float> GrappleRange, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
+        internal static ConfigEntry<float> ChainChance, ChainRange, ChainShare;
+        internal static ConfigEntry<int> ChainJumps;
         internal static ConfigEntry<float> PunchInterval, ShockwaveRadius, LungeDistance, ShrapnelRange, ShatterSeconds, ShatterBonus;
         internal static ConfigEntry<float> Glow;
         internal static ConfigEntry<bool> BlastHurtsCrew, EquipOnPickup;
@@ -71,6 +73,13 @@ namespace VoidMelee
             GrappleRange = Config.Bind(sword, "GrappleRange", 2000f, "Range of the Scavenger's grapple in metres.");
             ImpaleSeconds = Config.Bind(sword, "ImpaleDisableSeconds", 30f, "How long an impaled ship cannot move or shoot.");
             ImpaleCooldown = Config.Bind(sword, "ImpaleCooldown", 25f, "Seconds.");
+            ImpaleBonus = Config.Bind(sword, "ImpaleDamageMultiplier", 1.5f, "Damage that an impaled ship takes from everything. Does not multiply with a shattered ship's: the higher one counts.");
+            DischargeInterval = Config.Bind(sword, "ImpaleDischargeInterval", 3f, "Mk 3 only. Seconds between the discharges of an impaled ship.");
+            DischargeShare = Config.Bind(sword, "ImpaleDischargeDamage", 2.5f, "Mk 3 only. Damage of each discharge, compared with a slash. Up to three enemies nearby take half as much.");
+            ChainChance = Config.Bind(sword, "ChainChance", 0.35f, "Chance, from 0 to 1, that a slash that hits sends lightning on to other enemies.");
+            ChainRange = Config.Bind(sword, "ChainRange", 300f, "How far lightning can jump from one enemy to the next, in metres. Also used by the discharges.");
+            ChainJumps = Config.Bind(sword, "ChainJumps", 4, "How many more enemies it can hit.");
+            ChainShare = Config.Bind(sword, "ChainDamage", 0.6f, "Damage of the first jump, compared with the slash. Every jump after that does a fifth less.");
             StormDamage = Config.Bind(sword, "StormDamage", 500f, "Damage to every enemy in range. Swarms are wiped out.");
             StormRange = Config.Bind(sword, "StormRange", 3000f, "Metres.");
             StormCooldown = Config.Bind(sword, "StormCooldown", 120f, "Seconds.");
@@ -90,7 +99,8 @@ namespace VoidMelee
             ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
             DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
 
-            foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.ShatteredDamage) })
+            foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
+                typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip) })
             {
                 // One at a time, so that one broken by a game update does not stop the others.
                 try { Harmony.CreateAndPatchAll(patch, Guid); }

@@ -290,8 +290,8 @@ namespace VoidMelee
             {
                 holder.transform.SetParent(camera.transform, false);
                 bool claw = Kind == Kind.Voidclaw, sword = Kind == Kind.Thunderbringer;
-                holder.transform.localPosition = claw ? new Vector3(0.23f, -0.17f, 0.56f) : sword ? new Vector3(0.27f, -0.27f, 0.50f) : new Vector3(0.27f, -0.23f, 0.55f);
-                holder.transform.localRotation = claw ? Quaternion.Euler(-13f, -13f, 0f) : sword ? Quaternion.Euler(-48f, -14f, 12f) : Quaternion.Euler(-4f, -7f, 0f);
+                holder.transform.localPosition = claw ? new Vector3(-0.23f, -0.17f, 0.56f) : sword ? new Vector3(-0.27f, -0.27f, 0.50f) : new Vector3(-0.27f, -0.23f, 0.55f);
+                holder.transform.localRotation = claw ? Quaternion.Euler(-13f, 13f, 0f) : sword ? Quaternion.Euler(-48f, 14f, -12f) : Quaternion.Euler(-4f, 7f, 0f);
             }
             if (fresh) Animate(Current.EquipAnimation);
         }
@@ -410,9 +410,9 @@ namespace VoidMelee
                 }
                 if (shown.Hand == null)
                     foreach (Animator animator in person.GetComponentsInChildren<Animator>())
-                        if (animator.isHuman && (shown.Hand = animator.GetBoneTransform(HumanBodyBones.RightHand)) != null) break;
+                        if (animator.isHuman && (shown.Hand = animator.GetBoneTransform(HumanBodyBones.LeftHand)) != null) break;
                 Transform body = person.transform;
-                Vector3 at = shown.Hand != null ? shown.Hand.position : body.position + body.up * 1.1f + body.right * 0.35f + body.forward * 0.3f;
+                Vector3 at = shown.Hand != null ? shown.Hand.position : body.position + body.up * 1.1f - body.right * 0.35f + body.forward * 0.3f;
                 shown.Model.transform.SetPositionAndRotation(at, body.rotation * Quaternion.Euler(shown.Kind == Kind.Thunderbringer ? -40f : -5f, 0f, 0f));
             }
         }

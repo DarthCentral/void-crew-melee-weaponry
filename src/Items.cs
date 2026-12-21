@@ -21,7 +21,7 @@ namespace VoidMelee
     /// <summary>Adds everything as real items: found as loot, carried by hand and built at the fabricator.</summary>
     internal static class Items
     {
-        private class Entry { public string Id; public GUIDUnion Guid; public Func<string, VoidCrewAsset> Make; public bool Added; }
+        private class Entry { public string Id; public GUIDUnion Guid; public Func<string, VoidCrewAsset> Make; public bool Added, Repaired; }
 
         // These must never change, or saved items would be lost.
         private const string Prefix = "7c1f5b0e9a3d4e62b8d1a0c47e5f90";
@@ -101,6 +101,58 @@ namespace VoidMelee
             }
         }
 
+        // ---- Repairing items
+
+        private static bool repairing;
+
+        /// <summary>
+        /// The game can delete the original of an item between the hub and a run, but still lists it. Anything that then asks
+        /// for it fails, and the Astral Map stops working when such an item is a reward. This makes a new original in its place.
+        /// </summary>
+        internal static void Repair(GUIDUnion guid)
+        {
+            if (repairing) return;
+            Entry entry = all.Find(e => e.Added && e.Guid.Equals(guid));
+            if (entry == null) return;
+            var register = AccessTools.Field(typeof(ResourceAssets.RuntimeAssetsRegister), "_assets")?.GetValue(ResourceAssets.RuntimeAssetsRegister.Instance) as Dictionary<GUIDUnion, Object>;
+            if (register == null || !register.TryGetValue(guid, out Object asset) || asset != null) return;
+            repairing = true;
+            VoidCrewAsset source = null;
+            try
+            {
+                source = entry.Make(entry.Id);
+                register[guid] = Original(source, guid);
+                if (!entry.Repaired) Plugin.Log.LogInfo($"{source.Name} had been deleted by the game and was made again.");
+            }
+            catch (Exception e)
+            {
+                if (!entry.Repaired) Plugin.Log.LogError($"Could not make item {entry.Id} again: {e}");
+            }
+            finally
+            {
+                entry.Repaired = true;
+                if (source != null) Object.Destroy(source.gameObject);
+                repairing = false;
+            }
+        }
+
+        /// <summary>Does what the game does when it adds an item, without listing it a second time.</summary>
+        private static GameObject Original(VoidCrewAsset source, GUIDUnion guid)
+        {
+            var carry = source.GetComponent<CarryableBaseAsset>();
+            RuntimeAssetTable table = RuntimeAssetTable.Instance;
+            GameObject plain = (carry is CarryableStatModAsset ? table.CarryableModObject : table.CarryableObject).Asset.gameObject;
+            plain.SetActive(false);
+            CarryableObject made = Object.Instantiate(plain).GetComponent<CarryableObject>();
+            Object.DontDestroyOnLoad(made.gameObject);
+            made.name = source.name;
+            made.ContainerGuid = guid;
+            var changes = made.GetComponent<RuntimeAssets.ReferenceAssets.RuntimeCarryable>();
+            changes.ApplyChanges(carry);
+            Object.Destroy(changes);
+            return made.gameObject;
+        }
+
         // ---- Making items
 
         private static GameObject Root(string name, GameObject model, Vector3 centre, Vector3 size, out BoxCollider box)
@@ -161,8 +213,8 @@ namespace VoidMelee
             string text =
                 kind == Kind.Voidclaw ? "A gauntlet held together by tendrils of void. Killing with it restores health and oxygen.\nRight click: warp onto the enemy nearest your crosshair and dig in.\nLeft click: slash."
                     + (mark == 3 ? "\nMiddle click while latched: Singularity." : "")
-                : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic. Scavengers can grapple up to 2 km.\nLeft click: slash.\nRight click: impale, which shuts a ship down."
-                    + (mark == 3 ? "\nMiddle click: Storm." : "")
+                : kind == Kind.Thunderbringer ? "A split greatsword with a storm between its halves. Half energy, half kinetic. Scavengers can grapple up to 2 km.\nLeft click: slash, which can chain lightning between enemies.\nRight click: impale, which shuts a ship down and weakens it."
+                    + (mark == 3 ? " It also discharges again and again.\nMiddle click: Storm." : "")
                 : "An arm-mounted hydraulic ram.\nLeft click: punch.\nRight click: lunge (1 shell).\nMiddle click: discharge every shell.\nReload at a crate of heavy caliber.";
             string name = (kind == Kind.SiegeHammer ? "Siege Hammer" : kind.ToString()) + " Mk " + new string('I', mark);
             VoidCrewAsset asset = Describe(root, id, name, text + "\nPick up to equip. 1 puts it away.",
