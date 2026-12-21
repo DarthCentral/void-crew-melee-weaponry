@@ -3,15 +3,15 @@
 Melee weapons for Void Crew: the **Voidclaw**, the **Thunderbringer** and the **Siege Hammer**, with suit upgrades and relics. **Early test version.** Everyone in the lobby needs the mod.
 
 ## Getting things
-Find weapons and suit upgrades as mission rewards or in wrecks. Finding a weapon unlocks that mark and the next one at the fabricator (15 scrap for Mk 1, 20 for Mk 2, 35 for Mk 3). Finding a suit upgrade unlocks it for 20 scrap. Relics drop where other relics do.
+Every weapon can be built at the fabricator from the start of a run: 25 scrap for a Mk 1, 35 for a Mk 2, 55 for a Mk 3. You can also find weapons as mission rewards, in wrecks, or dropped by enemies (a 4% chance from each enemy that can drop loot). Suit upgrades are mission rewards or in wrecks, and finding one unlocks it for 20 scrap. Relics drop where other relics do.
 
 ## Using weapons
-Pick a weapon up to equip it. **1** puts it away again. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. Weapons only come out in space, on your left hand.
+Pick a weapon up to equip it. **1** puts it away again. It is not in your hands, so you can carry something else at the same time. **G** lets go of what you carry in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
 
 ### Voidclaw
 | Control | Action |
 |---|---|
-| Right click | Warp onto the enemy nearest your crosshair, up to 1.5 km away (30 second cooldown). Click again to let go. |
+| Right click | Warp onto the enemy nearest your crosshair, up to 1.5 km away (12 second cooldown). Click again to let go. |
 | Automatic | While latched you drain its shields and tear into the hull. The drained shield is added to your damage, which climbs the longer you hold on. |
 | Left click | Slash |
 | Middle click (Mk 3, latched) | Singularity: slowly grows and pulls in friend and foe, then collapses. It barely hurts your ship (90 second cooldown). |
@@ -53,5 +53,11 @@ Put them in the relic shrine.
 | Storm Conduit | Thunderbringer damage +40% | Impale recharges 50% slower. Jump charge speed -10%. |
 | Overpacked Shells | Siege Hammer damage +60% | Half as many shells. Engine power -10%. |
 | Event Horizon | Singularities 50% larger | They hurt your ship four times as much. Shield recharge speed -10%. |
+| Phase Anchor | Voidclaw warps recharge twice as fast | Voidclaw damage -20%. Jump charge speed -10%. |
+| Leech Heart | Voidclaw kills restore twice as much, and you heal while latched on | Warp range -30%. Shield recharge speed -10%. |
+| Forked Lightning | Thunderbringer slashes chain twice as often, to 2 more enemies | Thunderbringer damage -15%. Engine power -10%. |
+| Grounding Rod | Impaled ships discharge with any mark, every 1.8 seconds | They are shut down for 20 seconds instead of 30. Ship shields -10%. |
+| Breaching Charge | Siege Hammer lunges use no shells and go 50% further | It holds 2 fewer shells. Ship weapon damage -5%. |
+| Shatterpoint | Impaled and shattered ships take another 50% damage from everything | All melee damage -10%. Ship shields -15%. |
 
 Damage, costs, cooldowns and keys can be changed in the config file.

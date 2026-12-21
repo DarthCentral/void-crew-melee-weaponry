@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2
+- Enemies can drop weapons
+- Every weapon can be built from the start of a run. They cost more: 25, 35 and 55 scrap
+- Voidclaw: warp recharges in 12 seconds instead of 30
+- Your weapon stays visible inside ships. It cannot be used there, and tells you so
+- Steadier weapons: less swaying, no fidgeting in your hand, no flickering near airlocks and hulls, and attacks are no longer blocked by things you look at that you cannot pick up
+- Fixed an error that repeated every frame for some Voidclaw items
+- Six new relics: Phase Anchor, Leech Heart, Forked Lightning, Grounding Rod, Breaching Charge and Shatterpoint
+
 ## 0.3.1
 - Fixed the Astral Map: you could not select anything, so you could not jump, when a mission reward was an item from this mod
 - Thunderbringer: slashes have a chance to chain lightning between nearby enemies
