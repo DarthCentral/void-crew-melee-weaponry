@@ -6,7 +6,7 @@ Melee weapons for Void Crew: the **Voidclaw**, the **Thunderbringer** and the **
 Every weapon can be built at the fabricator from the start of a run: 25 scrap for a Mk 1, 35 for a Mk 2, 55 for a Mk 3. You can also find weapons as mission rewards, in wrecks, or dropped by enemies (a 4% chance from each enemy that can drop loot). Suit upgrades are mission rewards or in wrecks, and finding one unlocks it for 20 scrap. Relics drop where other relics do.
 
 ## Using weapons
-Every ship starts with one of each weapon, all Mk III, in its storage shelf (the host can turn this off with `Mk3WeaponsInShelf`). Pick a weapon up to equip it. **F** puts it away again, unless you look at something you can use, like a door. **1** always does. You can still use your hands: the weapon is tucked away while you carry, press or repair something, and comes back when you are done. **G** lets go of what you carry in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
+Every ship starts with one of each weapon, all Mk III, in its storage shelf (the host can turn this off with `Mk3WeaponsInShelf`). Pick a weapon up to equip it. **G** puts it away again while your hands are empty, and so does **1**. You can still use your hands: the weapon is tucked away while you carry, press or repair something, and comes back when you are done. With something in your hands, **G** lets go of it, also in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
 
 ### Marks
 The numbers further down are for a Mk 1, except for what only a Mk 3 can do. Every mark is better at everything:
