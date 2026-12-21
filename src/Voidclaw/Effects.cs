@@ -86,6 +86,30 @@ namespace VoidMelee.Voidclaw
             Animate(Spikes(to, Mat.RedLightning), 0.5f, Vector3.one, Vector3.one * 14f, Vector3.zero, new Vector3(0, 90, 40));
         }
 
+        /// <summary>A green stream of light from the Lifeweaver into your ship, for as long as the mend lasts.</summary>
+        internal static void Mend(Vector3 from, Vector3 to, float seconds)
+        {
+            Vector3 path = to - from;
+            float length = path.magnitude;
+            if (length < 0.5f) return;
+            Quaternion facing = Quaternion.LookRotation(path);
+            float width = Mathf.Clamp(length * 0.01f, 0.15f, 6f);
+            Animate(Beam(from, facing, Mat.LifeGlow), seconds, new Vector3(width * 0.2f, width * 0.2f, length), new Vector3(width, width, length), new Vector3(0, 0, length), new Vector3(0, 0, 500));
+            Animate(Rings(from, facing, Mat.LifeGlow), 0.7f, Vector3.zero, Vector3.one * 1.2f, Vector3.zero, new Vector3(0, 0, 300));
+            float big = Mathf.Clamp(length * 0.04f, 4f, 40f);
+            for (int i = 0; i < 3; i++)
+                Animate(Rings(to, Random.rotation, Mat.LifeGlow), seconds * (0.5f + 0.25f * i), Vector3.zero, Vector3.one * big, Vector3.zero, new Vector3(0, 0, 120));
+            Animate(Spikes(to, Mat.LifeGlow), 0.8f, Vector3.one, Vector3.one * big * 0.6f, Vector3.zero, new Vector3(0, 60, 30));
+        }
+
+        /// <summary>A green dome that washes over the whole ship when its shields are refilled.</summary>
+        internal static void Bulwark(Vector3 at, float radius)
+        {
+            for (int i = 0; i < 4; i++)
+                Animate(Rings(at, Random.rotation, Mat.LifeGlow), 1.1f + 0.15f * i, Vector3.one * radius * 0.2f, Vector3.one * radius * (0.9f + 0.08f * i), Vector3.one * radius * 1.1f, new Vector3(0, 0, 90));
+            Animate(Spikes(at, Mat.LifeGlow), 1.0f, Vector3.one * radius * 0.1f, Vector3.one * radius * 0.8f, Vector3.zero, new Vector3(20, 40, 0));
+        }
+
         /// <summary>White-hot shockwave that runs forwards.</summary>
         internal static void Shock(Vector3 at, Vector3 along, float size)
         {
@@ -125,8 +149,8 @@ namespace VoidMelee.Voidclaw
             var size = new Vector3(wide, wide, length);
             Animate(cone, 0.9f, size * 0.04f, size, size * 1.05f, new Vector3(0, 0, 25));
         }
-        private static GameObject Beam(Vector3 at, Quaternion facing) =>
-            Make(ref beam, Mat.VoidGlow, g => g.Tube(t => new V3(0, 0, t), (t, a) => 0.5f * (1 + 0.18f * Geo.Sin(5 * a + 40 * t)), 40, 20), at, facing);
+        private static GameObject Beam(Vector3 at, Quaternion facing, Mat material = Mat.VoidGlow) =>
+            Make(ref beam, material, g => g.Tube(t => new V3(0, 0, t), (t, a) => 0.5f * (1 + 0.18f * Geo.Sin(5 * a + 40 * t)), 40, 20), at, facing);
 
         private static void Line(Vector3 at, Quaternion facing, float length, float width, float life) =>
             Animate(Beam(at, facing), life, new Vector3(width * 0.2f, width * 0.2f, length), new Vector3(width, width, length), new Vector3(0, 0, length), new Vector3(0, 0, 700));

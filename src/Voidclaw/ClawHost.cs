@@ -52,7 +52,7 @@ namespace VoidMelee.Voidclaw
             if (op == ClawOp.LearnImplant) { known.Add(Items.Guid((Implant)(byte)a[1])); return; }
             CrewMember wielder = Crew(actor);
             if (wielder == null) return;
-            float claw = Power(actor, Kind.Voidclaw), sword = Power(actor, Kind.Thunderbringer), hammer = Power(actor, Kind.SiegeHammer);
+            float claw = Power(actor, Kind.Voidclaw), sword = Power(actor, Kind.Thunderbringer), hammer = Power(actor, Kind.SiegeHammer), weaver = Power(actor, Kind.Lifeweaver);
             switch (op)
             {
                 // ---- Voidclaw
@@ -119,6 +119,22 @@ namespace VoidMelee.Voidclaw
                     break;
                 }
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
+
+                // ---- Lifeweaver
+                case ClawOp.MendStrike:
+                {
+                    float damage = Plugin.StrikeDamage[Index(a[1])].Value * weaver, dealt = 0f;
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach * Reach(a[1]), 60f))
+                    {
+                        Hit(o, wielder, damage, point, Energy());
+                        dealt += damage;
+                    }
+                    if (dealt > 0f) ClawNet.ToAll(ClawOp.MendCharge, actor, dealt);
+                    break;
+                }
+                case ClawOp.Mend: StartMend(Index(a[1])); break;
+                case ClawOp.ShieldBoost: FillShields(Plugin.ShieldBoost.Value * (1f + 0.25f * Index(a[1])) * Mathf.Clamp((float)a[2], 0f, 2f)); break;
+                case ClawOp.Bulwark: if (Index(a[1]) == 2) FillShields(1f); break;
 
                 // ---- Siege Hammer
                 case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer, Mathf.Clamp((int)a[4], 0, 8)); break;
@@ -414,6 +430,16 @@ namespace VoidMelee.Voidclaw
                 stockedShip = null;
             }
             if (!PhotonNetwork.IsMasterClient) { stunned.Clear(); impaled.Clear(); return; }
+            if (Time.time < mendUntil)
+            {
+                try { MendTick(Time.deltaTime); }
+                catch (Exception e)
+                {
+                    mendUntil = 0f;
+                    if (!loggedMendError) Plugin.Log.LogError("Could not mend the hull: " + e);
+                    loggedMendError = true;
+                }
+            }
             if (impaled.Count > 0)
             {
                 try { Crackle(); }
@@ -450,6 +476,59 @@ namespace VoidMelee.Voidclaw
             }
         }
 
+        // ---- Healing the ship
+
+        private static readonly System.Reflection.MethodInfo repairable = HarmonyLib.AccessTools.Method(typeof(CG.Ship.Repair.HullDamageController), "GetRepairableAmount");
+        private static readonly System.Reflection.FieldInfo shieldList = HarmonyLib.AccessTools.Field(typeof(CG.Ship.Shield.ShieldSystem), "_shields");
+        private static readonly System.Reflection.MethodInfo shieldState = HarmonyLib.AccessTools.Method(typeof(CG.Ship.Shield.ShieldDamagable), "UpdateShieldState");
+        private float mendPerSecond, mendUntil;
+        private bool loggedMendError;
+
+        private static SpaceCraft OurShip => ClientGame.Current != null ? ClientGame.Current.PlayerShip : null;
+
+        /// <summary>Spreads one mend over a few seconds. Mends that overlap add up.</summary>
+        private void StartMend(int index)
+        {
+            SpaceCraft ship = OurShip;
+            if (ship == null) return;
+            float seconds = Mathf.Max(0.5f, Plugin.MendSeconds.Value);
+            float left = Time.time < mendUntil ? mendPerSecond * (mendUntil - Time.time) : 0f;
+            mendPerSecond = (left + Plugin.MendHeal[index].Value * ship.MaxHitPoints.Value) / seconds;
+            mendUntil = Time.time + seconds;
+        }
+
+        /// <summary>
+        /// Raises the hull, but never into the share that welding breaches gives back. Breaches still need the welder,
+        /// so the Lifeweaver heals what the crew could not.
+        /// </summary>
+        private void MendTick(float dt)
+        {
+            SpaceCraft ship = OurShip;
+            if (ship == null) { mendUntil = 0f; return; }
+            float cap = ship.MaxHitPoints.Value;
+            var hull = ship.GetComponentInChildren<CG.Ship.Repair.HullDamageController>();
+            if (hull != null && repairable != null) cap -= (float)repairable.Invoke(hull, null);
+            if (ship.HitPoints < cap) ship.HitPoints = Mathf.Min(cap, ship.HitPoints + mendPerSecond * dt);
+        }
+
+        /// <summary>Adds a share of every working shield's strength, the way the game's own recharge does.</summary>
+        private static void FillShields(float share)
+        {
+            SpaceCraft ship = OurShip;
+            if (ship == null || share <= 0f) return;
+            var system = ship.GetComponentInChildren<CG.Ship.Shield.ShieldSystem>();
+            var shields = system != null && shieldList != null ? shieldList.GetValue(system) as List<CG.Ship.Shield.ShieldDamagable> : null;
+            if (shields == null) shields = new List<CG.Ship.Shield.ShieldDamagable>(ship.GetComponentsInChildren<CG.Ship.Shield.ShieldDamagable>(true));
+            foreach (CG.Ship.Shield.ShieldDamagable s in shields)
+            {
+                if (s == null || s.IsDisabled) continue;
+                float max = s.MaxHitPoints.Value;
+                if (max <= 0f || s.HitPoints >= max) continue;
+                s.HitPoints = Mathf.Min(max, s.HitPoints + max * share);
+                shieldState?.Invoke(s, null);
+            }
+        }
+
         // ---- Weapons in the shelf
 
         /// <summary>A while after the ship loads, puts one of each Mk III weapon in its storage shelf. The game fills the shelf first.</summary>
@@ -475,9 +554,9 @@ namespace VoidMelee.Voidclaw
                 if (shelf == null || room.Count > free.Count) { shelf = s; free = room; }
             }
             Vector3 near = shelf != null ? shelf.transform.position + Vector3.up : game.PlayerShip.transform.position;
-            for (int k = 1; k <= 3; k++)
+            for (int k = 1; k <= 4; k++)
                 if (!have.Contains((Kind)k)) StartCoroutine(Place((Kind)k, free, near));
-            Plugin.Log.LogInfo($"Putting {3 - have.Count} Mk III weapons in {(shelf != null ? shelf.name : "the ship")}, which has room for {free.Count}.");
+            Plugin.Log.LogInfo($"Putting {4 - have.Count} Mk III weapons in {(shelf != null ? shelf.name : "the ship")}, which has room for {free.Count}.");
         }
 
         private System.Collections.IEnumerator Place(Kind kind, List<CG.Ship.Hull.CarryablesSocket> free, Vector3 near)
@@ -513,7 +592,7 @@ namespace VoidMelee.Voidclaw
                 if (fabricator == null) return;
             }
             if (Plugin.StartUnlocked.Value)
-                for (int k = 1; k <= 3; k++)
+                for (int k = 1; k <= 4; k++)
                     for (int m = 1; m <= 3; m++) known.Add(Items.Guid((Kind)k, m));
             // Things that are carried but not used yet count as found too
             foreach (CrewMember member in game.Players)
