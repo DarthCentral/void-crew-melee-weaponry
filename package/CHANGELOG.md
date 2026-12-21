@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9
+- Thunderbringer: the grip stays below the bottom of the screen, so only the blade shows
+- Voidclaw and Thunderbringer move more naturally: swings carry a little past their end and settle, fingers follow one another, and every weapon breathes at rest and sways when you look around or move
+
 ## 0.3.8
 - Fixed: putting a weapon away before the first jump kept it equipped and left a copy on the ground. The Mk III weapons now also go into the shelf there
 - Siege Hammer: the exhaust no longer looks lit and the shockwave ring no longer floats in front of it while you are not attacking
