@@ -33,7 +33,10 @@ namespace VoidMelee.Voidclaw
         private FabricatorModule fabricator;
         private DamageType energy, kinetic;
         private float nextUnlockCheck;
-        private bool loggedUnlockError;
+        private bool loggedUnlockError, loggedStockError, stocked;
+        private object stockedShip;
+        private float stockAt;
+        private static readonly System.Reflection.MethodInfo insert = HarmonyLib.AccessTools.Method(typeof(CG.Ship.Hull.CarryablesSocket), "TryInsertCarryable");
 
         private void Awake() => Instance = this;
 
@@ -396,6 +399,7 @@ namespace VoidMelee.Voidclaw
                 known.Clear();
                 unlocked.Clear();
                 fabricator = null;
+                stockedShip = null;
             }
             if (!PhotonNetwork.IsMasterClient) { stunned.Clear(); impaled.Clear(); return; }
             if (impaled.Count > 0)
@@ -420,12 +424,67 @@ namespace VoidMelee.Voidclaw
                 }
             if (Time.time < nextUnlockCheck) return;
             nextUnlockCheck = Time.time + 1f;
+            try { Stock(); }
+            catch (Exception e)
+            {
+                if (!loggedStockError) Plugin.Log.LogError("Could not put the Mk III weapons in the shelf: " + e);
+                loggedStockError = true;
+            }
             try { Unlock(); }
             catch (Exception e)
             {
                 if (!loggedUnlockError) Plugin.Log.LogError("Could not unlock a blueprint: " + e);
                 loggedUnlockError = true;
             }
+        }
+
+        // ---- Weapons in the shelf
+
+        /// <summary>A while after the ship loads, puts one of each Mk III weapon in its storage shelf. The game fills the shelf first.</summary>
+        private void Stock()
+        {
+            ClientGame game = ClientGame.Current;
+            if (!Plugin.StartWithMk3.Value || game == null || game.PlayerShip == null) return;
+            if (!ReferenceEquals(stockedShip, game.PlayerShip)) { stockedShip = game.PlayerShip; stockAt = Time.time + 8f; stocked = false; }
+            if (stocked || Time.time < stockAt) return;
+            stocked = true;
+
+            // A saved run, or a new host, may already have them
+            var have = new HashSet<Kind>();
+            foreach (CarryableObject item in FindObjectsOfType<CarryableObject>())
+                if (Items.IsWeapon(item, out Kind found, out int mark) && mark == 3) have.Add(found);
+
+            // The shelf with the most room
+            CG.Ship.Hull.CarryablesShelf shelf = null;
+            var free = new List<CG.Ship.Hull.CarryablesSocket>();
+            foreach (CG.Ship.Hull.CarryablesShelf s in game.PlayerShip.GetComponentsInChildren<CG.Ship.Hull.CarryablesShelf>(true))
+            {
+                var room = s.CarryablesSockets.FindAll(socket => socket != null && socket.Payload == null);
+                if (shelf == null || room.Count > free.Count) { shelf = s; free = room; }
+            }
+            Vector3 near = shelf != null ? shelf.transform.position + Vector3.up : game.PlayerShip.transform.position;
+            for (int k = 1; k <= 3; k++)
+                if (!have.Contains((Kind)k)) StartCoroutine(Place((Kind)k, free, near));
+            Plugin.Log.LogInfo($"Putting {3 - have.Count} Mk III weapons in {(shelf != null ? shelf.name : "the ship")}, which has room for {free.Count}.");
+        }
+
+        private System.Collections.IEnumerator Place(Kind kind, List<CG.Ship.Hull.CarryablesSocket> free, Vector3 near)
+        {
+            CarryableObject item = null;
+            try { item = SpawnUtils.SpawnCarryable(Items.Guid(kind, 3), free.Count > 0 ? free[0].transform.position : near, Quaternion.identity) as CarryableObject; }
+            catch (Exception e) { Plugin.Log.LogError($"Could not make a {kind} Mk III: " + e); }
+            if (item == null) yield break;
+            yield return new WaitForSeconds(0.5f); // Lets the new item start up before it goes in
+            if (item == null) yield break;
+            while (free.Count > 0)
+            {
+                CG.Ship.Hull.CarryablesSocket socket = free[0];
+                free.RemoveAt(0);
+                if (socket == null || socket.Payload != null || !socket.CanInsert(item)) continue;
+                try { insert.Invoke(socket, new object[] { item }); yield break; }
+                catch (Exception e) { Plugin.Log.LogError($"Could not put the {kind} in the shelf: " + e); }
+            }
+            // No room: it stays next to the shelf
         }
 
         // ---- Blueprints
