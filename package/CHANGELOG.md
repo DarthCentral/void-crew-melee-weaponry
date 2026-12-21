@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.4
+- Every mark now also improves range (+20%), attack speed (+15%) and cooldowns (-15%), not just damage
 - F puts your weapon away. 1 still works too
 - Siege Hammer: the lunge goes 550 m instead of 400 m, and is faster to match
 - Fixed an error that could happen when going in or out of a ship after using up an item
