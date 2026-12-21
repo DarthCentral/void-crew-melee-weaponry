@@ -108,7 +108,7 @@ namespace VoidMelee
             private static bool Prefix()
             {
                 LocalPlayer player = LocalPlayer.Instance;
-                // Using a crate of heavy caliber with a hammer that is not full loads it instead of picking it up
+                // Using an ammo crate with a hammer that is not full loads it instead of picking it up
                 if (Arsenal.Instance != null && Arsenal.Instance.Hammer.Reload(player, false)) return false;
                 // With a weapon out, clicks are attacks unless you look at something you can take
                 return !Arsenal.Ready || (player != null && player.RaycastHandler != null && player.RaycastHandler.Current != null);

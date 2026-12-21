@@ -44,7 +44,7 @@ namespace VoidMelee
             if (buttons.Middle)
             {
                 if (Arsenal.Mark < 3) { Arsenal.Notice("Only a Mk 3 can discharge."); return; }
-                if (Shells == 0) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
+                if (Shells == 0) { Arsenal.Notice("No shells. Reload at an ammo crate."); return; }
                 discharging = Shells;
                 Shells = 0;
                 slamAt = Time.time + SlamHit / Speed;
@@ -53,7 +53,7 @@ namespace VoidMelee
             else if (buttons.Right)
             {
                 bool free = Relics.Has(Relic.BreachingCharge);
-                if (Shells == 0 && !free) { Arsenal.Notice("No shells. Reload at a crate of heavy caliber."); return; }
+                if (Shells == 0 && !free) { Arsenal.Notice("No shells. Reload at an ammo crate."); return; }
                 if (!free) Shells--;
                 Begin(player, HammerMode.Launch);
                 Lunge(player, eye.forward);
@@ -176,12 +176,11 @@ namespace VoidMelee
             int need = Capacity(Arsenal.Mark) - Shells;
             if (need <= 0) return false;
             var seen = player.RaycastHandler != null ? player.RaycastHandler.Current : null;
-            AmmoContainer crate = seen != null ? seen.GetComponentInParent<AmmoContainer>() : null;
-            if (crate == null && carriedToo) crate = player.Payload as AmmoContainer;
-            // The game calls its medium ammo "heavy caliber", so both medium and big ammo count. Small ammo and missiles do not.
-            if (crate == null || (crate.ResourceType != ResourceType.MediumAmmo && crate.ResourceType != ResourceType.BigAmmo))
+            ResourceContainer crate = seen != null ? seen.GetComponentInParent<ResourceContainer>() : null;
+            if (crate == null && carriedToo) crate = player.Payload as ResourceContainer;
+            if (crate == null || !IsAmmo(crate))
             {
-                if (carriedToo) Arsenal.Notice("Look at a crate of heavy caliber, or carry one");
+                if (carriedToo) Arsenal.Notice("Look at an ammo crate, or carry one");
                 return false;
             }
             float each = Mathf.Max(0.01f, crate.MaxAmount.Value / ShellsPerCrate);
@@ -195,8 +194,16 @@ namespace VoidMelee
             return true;
         }
 
+        /// <summary>Every kind of ammo crate: heavy caliber, the Mk 1 to 3 crates, the other calibers and missiles. Not oxygen, fuel and the like.</summary>
+        private static bool IsAmmo(ResourceContainer crate)
+        {
+            if (crate is AmmoContainer) return true;
+            ResourceType type = crate.ResourceType;
+            return type == ResourceType.SmallAmmo || type == ResourceType.MediumAmmo || type == ResourceType.BigAmmo || type == ResourceType.Missiles;
+        }
+
         internal override string Status() => charging && windUp
             ? $"Siege Hammer Mk {Arsenal.Mark}     Charging: {Charged}/{Most} shells" + (Charged == Most ? "\nFull charge. Let go to punch!" : "") :
-            $"Siege Hammer Mk {Arsenal.Mark}     Shells: {Shells}/{Capacity(Arsenal.Mark)}" + (Shells == 0 ? $"\nReload at a crate of heavy caliber ({Plugin.ReloadKey.Value} if you carry one)" : "");
+            $"Siege Hammer Mk {Arsenal.Mark}     Shells: {Shells}/{Capacity(Arsenal.Mark)}" + (Shells == 0 ? $"\nReload at an ammo crate ({Plugin.ReloadKey.Value} if you carry one)" : "");
     }
 }

@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.5.2"; // Keep in step with package/manifest.json
+        public const string Version = "0.5.3"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[4, 3];
@@ -123,7 +123,7 @@ namespace VoidMelee
             SpecialKey = Config.Bind("Controls", "Special", KeyCode.F, "The Mk 3 special: Singularity, Storm, Discharge or Bulwark. Middle click works too. Things that F uses, like doors, come first.");
             UnequipKey = Config.Bind("Controls", "Unequip", KeyCode.G, "Also puts your weapon away while your hands are empty. With something in your hands, G lets go of it instead.");
             EquipOnPickup = Config.Bind("Controls", "EquipOnPickup", true, "Equips a weapon as soon as you pick it up.");
-            ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the crate that you carry or look at.");
+            ReloadKey = Config.Bind("Controls", "Reload", KeyCode.R, "Loads the Siege Hammer from the ammo crate that you carry or look at.");
             DropKey = Config.Bind("Controls", "DropInSpace", KeyCode.G, "Lets go of what you carry while your weapon is out.");
 
             // Config files keep the old defaults. Move those along once, but leave values that someone chose alone.
