@@ -22,7 +22,7 @@ namespace VoidMelee.Voidclaw
 
         private class Stunned { public OrbitObject Ship; public List<NpcAI> Brains; public float Until, NextHold; }
         private class Drained { public float Total, Left; }
-        private class Impaled { public OrbitObject Ship; public int Actor; public float Damage, Until, Next; }
+        private class Impaled { public OrbitObject Ship; public int Actor; public float Damage, Range, Until, Next; }
 
         private readonly Dictionary<int, Stunned> stunned = new Dictionary<int, Stunned>();
         private readonly Dictionary<int, Drained> drained = new Dictionary<int, Drained>();
@@ -39,6 +39,7 @@ namespace VoidMelee.Voidclaw
 
         private static CrewMember Crew(int actor) => ClientGame.Current != null ? ClientGame.Current.GetPlayerCharacterByActorNumber(actor) : null;
 
+        private static float Reach(object mark) => Marks.Range((int)mark);
         private static int Index(object mark) => Mathf.Clamp((int)mark, 1, 3) - 1;
 
         internal void Receive(ClawOp op, object[] a, Photon.Realtime.Player sender)
@@ -73,7 +74,7 @@ namespace VoidMelee.Voidclaw
                     break;
                 }
                 case ClawOp.Slash:
-                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach, 60f))
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach * Reach(a[1]), 60f))
                         Hit(o, wielder, Plugin.TearDamage[Index(a[1])].Value * 0.8f * claw, point, Energy());
                     break;
                 case ClawOp.Blast: Blast(wielder, Index(a[1]), (Vector3)a[2], claw); break;
@@ -91,17 +92,17 @@ namespace VoidMelee.Voidclaw
                 {
                     float damage = Plugin.SlashDamage[Index(a[1])].Value * sword;
                     var struck = new HashSet<int>(); // One slash never chains to the same enemy twice
-                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach, 60f))
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach * Reach(a[1]), 60f))
                     {
                         struck.Add(o.ViewID);
                         Shock(o, wielder, damage, point);
-                        if (UnityEngine.Random.value < Plugin.ChainChance.Value * (Relics.Has(Relic.ForkedLightning) ? 2f : 1f)) Chain(wielder, point, damage * Plugin.ChainShare.Value, struck);
+                        if (UnityEngine.Random.value < Plugin.ChainChance.Value * (Relics.Has(Relic.ForkedLightning) ? 2f : 1f)) Chain(wielder, point, damage * Plugin.ChainShare.Value, Plugin.ChainRange.Value * Reach(a[1]), struck);
                     }
                     break;
                 }
                 case ClawOp.Impale:
                 {
-                    (OrbitObject o, Vector3 point) = Nearest(Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach + 8f, 50f), (Vector3)a[2]);
+                    (OrbitObject o, Vector3 point) = Nearest(Cone(wielder, (Vector3)a[2], (Vector3)a[3], (SlashReach + 8f) * Reach(a[1]), 50f), (Vector3)a[2]);
                     if (o == null) return;
                     float slash = Plugin.SlashDamage[Index(a[1])].Value * sword, seconds = Plugin.ImpaleSeconds.Value;
                     bool rod = Relics.Has(Relic.GroundingRod);
@@ -111,7 +112,7 @@ namespace VoidMelee.Voidclaw
                     if (!Targets.Alive(o)) return;
                     Disable(o, seconds);
                     ClawNet.ToAll(ClawOp.Impaled, o.ViewID, seconds);
-                    if (rod || Index(a[1]) == 2) impaled[o.ViewID] = new Impaled { Ship = o, Actor = actor, Damage = slash * Plugin.DischargeShare.Value, Until = Time.time + seconds, Next = Time.time + Wait() };
+                    if (rod || Index(a[1]) == 2) impaled[o.ViewID] = new Impaled { Ship = o, Actor = actor, Damage = slash * Plugin.DischargeShare.Value, Range = Plugin.ChainRange.Value * Reach(a[1]), Until = Time.time + seconds, Next = Time.time + Wait() };
                     break;
                 }
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
@@ -119,7 +120,7 @@ namespace VoidMelee.Voidclaw
                 // ---- Siege Hammer
                 case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer, Mathf.Clamp((int)a[4], 0, 8)); break;
                 case ClawOp.LungeBlast:
-                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], 90f, 40f))
+                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], 90f * Reach(a[1]), 40f))
                         Hit(o, wielder, Plugin.PunchDamage[Index(a[1])].Value * hammer, point, Kinetic());
                     ClawNet.ToAll(ClawOp.ShockEffect, (Vector3)a[2], (Vector3)a[3], 25f);
                     break;
@@ -235,7 +236,7 @@ namespace VoidMelee.Voidclaw
 
         private void Blast(CrewMember wielder, int index, Vector3 centre, float power)
         {
-            float radius = Plugin.BlastRadius.Value;
+            float radius = Plugin.BlastRadius.Value * Marks.Range(index + 1);
             ClawNet.ToAll(ClawOp.BlastEffect, centre, radius);
             foreach (OrbitObject o in Targets.All())
             {
@@ -268,13 +269,13 @@ namespace VoidMelee.Voidclaw
         }
 
         /// <summary>Lightning that jumps from enemy to enemy, always to the nearest one that it has not struck yet.</summary>
-        private void Chain(CrewMember wielder, Vector3 from, float damage, HashSet<int> struck)
+        private void Chain(CrewMember wielder, Vector3 from, float damage, float range, HashSet<int> struck)
         {
             var path = new List<Vector3> { from };
             int jumps = Plugin.ChainJumps.Value + (Relics.Has(Relic.ForkedLightning) ? 2 : 0);
             for (int jump = 0; jump < jumps; jump++)
             {
-                List<(OrbitObject, Vector3)> near = Near(wielder, from, struck);
+                List<(OrbitObject, Vector3)> near = Near(wielder, from, range, struck);
                 if (near.Count == 0) break;
                 (OrbitObject next, Vector3 point) = Nearest(near, from);
                 struck.Add(next.ViewID);
@@ -287,14 +288,14 @@ namespace VoidMelee.Voidclaw
         }
 
         /// <summary>Enemies that lightning from here can reach, and where it would strike them.</summary>
-        private static List<(OrbitObject, Vector3)> Near(CrewMember wielder, Vector3 from, HashSet<int> skip)
+        private static List<(OrbitObject, Vector3)> Near(CrewMember wielder, Vector3 from, float range, HashSet<int> skip)
         {
             var found = new List<(OrbitObject, Vector3)>();
             foreach (OrbitObject o in Targets.All())
             {
                 if (!Targets.Hostile(o, wielder) || skip.Contains(o.ViewID)) continue;
                 Vector3 point = Targets.Surface(o, from, out _);
-                if (Vector3.Distance(from, point) <= Plugin.ChainRange.Value) found.Add((o, point));
+                if (Vector3.Distance(from, point) <= range) found.Add((o, point));
             }
             return found;
         }
@@ -315,7 +316,7 @@ namespace VoidMelee.Voidclaw
                 Vector3 centre = hurt.Ship.CentralPosition;
                 var ends = new List<Vector3>();
                 for (int i = 0; i < 2; i++) ends.Add(centre + UnityEngine.Random.onUnitSphere * Mathf.Clamp(hurt.Ship.Radius * 1.5f, 5f, 80f));
-                List<(OrbitObject, Vector3)> near = Near(wielder, centre, new HashSet<int> { id });
+                List<(OrbitObject, Vector3)> near = Near(wielder, centre, hurt.Range, new HashSet<int> { id });
                 for (int i = 0; i < 3 && near.Count > 0; i++)
                 {
                     (OrbitObject o, Vector3 point) = Nearest(near, centre);
@@ -337,9 +338,9 @@ namespace VoidMelee.Voidclaw
         /// <summary>Every shell of a charged punch adds damage, reach and a wider, stronger shockwave.</summary>
         private void Punch(CrewMember wielder, int index, Vector3 eye, Vector3 forward, float power, int shells)
         {
-            float damage = Plugin.PunchDamage[index].Value * power * (1f + Plugin.ChargePower.Value * shells), radius = Plugin.ShockwaveRadius.Value * (1f + 0.75f * shells);
+            float damage = Plugin.PunchDamage[index].Value * power * (1f + Plugin.ChargePower.Value * shells), reach = Marks.Range(index + 1), radius = Plugin.ShockwaveRadius.Value * reach * (1f + 0.75f * shells);
             float share = shells > 0 ? 0.6f : 0.3f;
-            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach + 4f * shells, 55f), eye);
+            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, (SlashReach + 4f * shells) * reach, 55f), eye);
             Vector3 centre = struck != null ? point : eye + forward * 6f;
             ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, radius);
             if (struck != null) { Hit(struck, wielder, damage, point, Kinetic()); }
@@ -356,8 +357,8 @@ namespace VoidMelee.Voidclaw
         private void Discharge(CrewMember wielder, int index, int shells, Vector3 eye, Vector3 forward, float power)
         {
             if (shells == 0) return;
-            float each = Plugin.DischargeDamage[index].Value * power, total = each * shells, length = Plugin.ShrapnelRange.Value;
-            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, SlashReach + 16f, 55f), eye);
+            float each = Plugin.DischargeDamage[index].Value * power, total = each * shells, reach = Marks.Range(index + 1), length = Plugin.ShrapnelRange.Value * reach;
+            (OrbitObject struck, Vector3 point) = Nearest(Cone(wielder, eye, forward, (SlashReach + 16f) * reach, 55f), eye);
             ClawNet.ToAll(ClawOp.ShockEffect, eye + forward, forward, 90f);
             ClawNet.ToAll(ClawOp.ShrapnelEffect, eye + forward, forward, length);
             if (struck != null)

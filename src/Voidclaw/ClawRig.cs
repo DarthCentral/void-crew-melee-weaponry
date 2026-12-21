@@ -9,6 +9,7 @@ namespace VoidMelee.Voidclaw
     public class ClawRig : MonoBehaviour, IRig
     {
         public bool FirstPerson { get; set; }
+        public float Speed { get; set; } = 1f;
 
         private readonly Transform[,] joints = new Transform[5, 3];
         private readonly List<Transform> tendrils = new List<Transform>();
@@ -92,7 +93,7 @@ namespace VoidMelee.Voidclaw
         private void LateUpdate()
         {
             if (!ready) Setup();
-            float dt = Time.deltaTime, t = Time.time - modeStart, length = ClawFrame.Duration(mode);
+            float dt = Time.deltaTime, t = (Time.time - modeStart) * Speed, length = ClawFrame.Duration(mode);
             life += dt;
             if (length > 0f && t > length)
             {

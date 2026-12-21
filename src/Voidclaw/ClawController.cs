@@ -22,7 +22,7 @@ namespace VoidMelee.Voidclaw
         internal override void Tick(LocalPlayer player, Camera camera, Buttons buttons)
         {
             if (latchedId != 0 && !Targets.Alive(latched)) { TargetDied(player); return; }
-            aimed = latchedId == 0 ? Targets.MostAligned(player, camera.transform.position, camera.transform.forward, Plugin.WarpRange.Value * (Relics.Has(Relic.LeechHeart) ? 0.7f : 1f), Plugin.WarpAngle.Value) : null;
+            aimed = latchedId == 0 ? Targets.MostAligned(player, camera.transform.position, camera.transform.forward, Plugin.WarpRange.Value * Marks.Range(Arsenal.Mark) * (Relics.Has(Relic.LeechHeart) ? 0.7f : 1f), Plugin.WarpAngle.Value) : null;
 
             if (buttons.Right)
             {
@@ -43,7 +43,7 @@ namespace VoidMelee.Voidclaw
                 return;
             }
             float held = Time.time - latchStart;
-            if (!tearing && held > ClawFrame.Duration(ClawMode.Warp)) { tearing = true; Arsenal.Animate((byte)ClawMode.Tear); }
+            if (!tearing && held > ClawFrame.Duration(ClawMode.Warp) / Marks.Speed(Arsenal.Mark)) { tearing = true; Arsenal.Animate((byte)ClawMode.Tear); }
             if (Time.time >= nextTick)
             {
                 nextTick = Time.time + TickLength;
@@ -81,8 +81,8 @@ namespace VoidMelee.Voidclaw
             lastTargetPosition = centre;
             latchStart = Time.time;
             tearing = false;
-            nextTick = Time.time + 0.45f;
-            nextWarp = Time.time + Plugin.WarpCooldown.Value * (Relics.Has(Relic.PhaseAnchor) ? 0.5f : 1f);
+            nextTick = Time.time + 0.45f / Marks.Speed(Arsenal.Mark);
+            nextWarp = Time.time + Plugin.WarpCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.PhaseAnchor) ? 0.5f : 1f);
             Arsenal.Animate((byte)ClawMode.Warp);
             Relics.PayInBlood(player);
             ClawNet.ToHost(ClawOp.Latch, latchedId);
@@ -109,7 +109,7 @@ namespace VoidMelee.Voidclaw
 
         private void Slash(LocalPlayer player, Transform camera)
         {
-            nextSlash = Time.time + SlashLength;
+            nextSlash = Time.time + SlashLength / Marks.Speed(Arsenal.Mark);
             backhand = !backhand;
             Arsenal.Animate((byte)(backhand ? ClawMode.Slash : ClawMode.SlashBack));
             Relics.PayInBlood(player);
