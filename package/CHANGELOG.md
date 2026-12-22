@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+- Ships no longer start with a Mk III of each weapon. For testing, the host can turn it back on with `Mk3WeaponsInShelf`
+- Relics can now be found in every place that has the game's own relics, with the same rarity, and as mission rewards. Before, they were only in one loot list, at one rarity
+
 ## 0.6.0
 - Siege Hammer: the lunge works in the middle of anything else: a punch, a charge (its shells are kept), a reload or a discharge
 - Voidclaw warp and Thunderbringer surge: go to whatever you look at, like a rock, a wreck or your ship, when it is nearer than the enemy in your sights. That costs a third of the cooldown, and there is no latch or impale
