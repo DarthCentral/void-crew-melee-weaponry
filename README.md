@@ -3,10 +3,10 @@
 Melee weapons for Void Crew: the **Voidclaw**, the **Thunderbringer**, the **Siege Hammer** and the **Lifeweaver**, with suit upgrades and relics. **Early test version.** Everyone in the lobby needs the mod.
 
 ## Getting things
-Every weapon can be built at the fabricator from the start of a run: 25 scrap for a Mk 1, 35 for a Mk 2, 55 for a Mk 3. You can also find weapons as mission rewards, in wrecks, or dropped by enemies (a 4% chance from each enemy that can drop loot). Suit upgrades are mission rewards or in wrecks, and finding one unlocks it for 20 scrap. Relics drop where other relics do.
+Every weapon can be built at the fabricator from the start of a run: 25 scrap for a Mk 1, 35 for a Mk 2, 55 for a Mk 3. You can also find weapons as mission rewards, in wrecks, or dropped by enemies (a 4% chance from each enemy that can drop loot). Suit upgrades are mission rewards or in wrecks, and finding one unlocks it for 20 scrap. Relics turn up wherever the game's own relics do, just as rarely: in wrecks and chests, from enemies and as mission rewards.
 
 ## Using weapons
-Every ship starts with one of each weapon, all Mk III, in its storage shelf (the host can turn this off with `Mk3WeaponsInShelf`). Pick a weapon up to equip it. **G** puts it away again while your hands are empty. **F** (or middle click) uses the Mk 3 special, unless you look at something F works on, like a door. You can still use your hands: the weapon is tucked away while you carry, press or repair something, and comes back when you are done. With something in your hands, **G** lets go of it, also in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
+Pick a weapon up to equip it. **G** puts it away again while your hands are empty. **F** (or middle click) uses the Mk 3 special, unless you look at something F works on, like a door. You can still use your hands: the weapon is tucked away while you carry, press or repair something, and comes back when you are done. With something in your hands, **G** lets go of it, also in space. You wear the weapon on your left hand everywhere, but it only works out in space. It is out of sight while you use a terminal, the helm or a gun.
 
 ### Marks
 The numbers further down are for a Mk 1, except for what only a Mk 3 can do. Every mark is better at everything:
