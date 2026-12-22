@@ -52,7 +52,7 @@ namespace VoidMelee.Voidclaw
             if (op == ClawOp.LearnImplant) { known.Add(Items.Guid((Implant)(byte)a[1])); return; }
             CrewMember wielder = Crew(actor);
             if (wielder == null) return;
-            float claw = Power(actor, Kind.Voidclaw), sword = Power(actor, Kind.Thunderbringer), hammer = Power(actor, Kind.SiegeHammer), weaver = Power(actor, Kind.Lifeweaver);
+            float claw = Power(actor, Kind.Voidclaw), sword = Power(actor, Kind.Thunderbringer), hammer = Power(actor, Kind.SiegeHammer);
             switch (op)
             {
                 // ---- Voidclaw
@@ -121,20 +121,10 @@ namespace VoidMelee.Voidclaw
                 case ClawOp.Storm: Storm(wielder, (Vector3)a[2], sword); break;
 
                 // ---- Lifeweaver
-                case ClawOp.MendStrike:
-                {
-                    float damage = Plugin.StrikeDamage[Index(a[1])].Value * weaver, dealt = 0f;
-                    foreach ((OrbitObject o, Vector3 point) in Cone(wielder, (Vector3)a[2], (Vector3)a[3], SlashReach * Reach(a[1]), 60f))
-                    {
-                        Hit(o, wielder, damage, point, Energy());
-                        dealt += damage;
-                    }
-                    if (dealt > 0f) ClawNet.ToAll(ClawOp.MendCharge, actor, dealt);
-                    break;
-                }
+                case ClawOp.MendPulse: Pulse(actor, Index(a[1]), (Vector3)a[2]); break;
                 case ClawOp.Mend: StartMend(Index(a[1])); break;
                 case ClawOp.ShieldBoost: FillShields(Plugin.ShieldBoost.Value * (1f + 0.25f * Index(a[1])) * Mathf.Clamp((float)a[2], 0f, 2f)); break;
-                case ClawOp.Bulwark: if (Index(a[1]) == 2) FillShields(1f); break;
+                case ClawOp.Bulwark: if (Index(a[1]) == 2) { FillShields(1f); FullRepair(); } break;
 
                 // ---- Siege Hammer
                 case ClawOp.Punch: Punch(wielder, Index(a[1]), (Vector3)a[2], (Vector3)a[3], hammer, Mathf.Clamp((int)a[4], 0, 8)); break;
@@ -527,6 +517,77 @@ namespace VoidMelee.Voidclaw
                 s.HitPoints = Mathf.Min(max, s.HitPoints + max * share);
                 shieldState?.Invoke(s, null);
             }
+        }
+
+        // ---- The Lifeweaver's pulse: defects and minor breaches, a bit at a time
+
+        private readonly Dictionary<UnityEngine.Object, float> repairs = new Dictionary<UnityEngine.Object, float>();
+
+        private bool Advance(UnityEngine.Object thing, float step)
+        {
+            repairs.TryGetValue(thing, out float done);
+            done += step;
+            if (done >= 0.999f) { repairs.Remove(thing); return true; }
+            repairs[thing] = done;
+            return false;
+        }
+
+        private void Pulse(int actor, int index, Vector3 at)
+        {
+            SpaceCraft ship = OurShip;
+            if (ship == null) return;
+            float radius = LifeweaverController.PulseRadius(index + 1), step = Plugin.PulseRepair.Value * (1f + 0.25f * index);
+            int near = 0, done = 0;
+            var hull = ship.GetComponentInChildren<CG.Ship.Repair.HullDamageController>();
+            if (hull != null && hull.Breaches != null)
+                foreach (CG.Ship.Repair.HullBreach breach in hull.Breaches.ToArray())
+                {
+                    if (breach == null || breach.State == null || breach.State.condition != CG.Ship.Repair.BreachCondition.Minor) continue;
+                    if (Vector3.Distance(breach.transform.position, at) > radius) continue;
+                    near++;
+                    if (Advance(breach, step) && Seal(breach)) done++;
+                }
+            foreach (Gameplay.Defects.Defect defect in ship.GetComponentsInChildren<Gameplay.Defects.Defect>(true))
+            {
+                if (defect == null || !defect.IsActive || Vector3.Distance(defect.transform.position, at) > radius) continue;
+                near++;
+                if (!Advance(defect, step)) continue;
+                ClawNet.ToAll(ClawOp.FixDefect, defect.transform.position);
+                done++;
+            }
+            ClawNet.ToAll(ClawOp.PulseReport, actor, near, done);
+        }
+
+        /// <summary>Closes a breach the way the game's own repair does.</summary>
+        private static bool Seal(CG.Ship.Repair.HullBreach breach)
+        {
+            var pun = breach.GetComponentInParent<CG.Ship.Repair.HullBreachPun>();
+            if (pun == null) pun = breach.GetComponentInChildren<CG.Ship.Repair.HullBreachPun>();
+            if (pun == null) return false;
+            pun.RepairBreach();
+            return true;
+        }
+
+        /// <summary>Bulwark: every breach closed, minor and major, and the hull back to full.</summary>
+        private void FullRepair()
+        {
+            SpaceCraft ship = OurShip;
+            if (ship == null) return;
+            var hull = ship.GetComponentInChildren<CG.Ship.Repair.HullDamageController>();
+            if (hull != null && hull.Breaches != null)
+                foreach (CG.Ship.Repair.HullBreach breach in hull.Breaches.ToArray())
+                    if (breach != null && breach.State != null && breach.State.condition != CG.Ship.Repair.BreachCondition.Intact) Seal(breach);
+            mendUntil = 0f;
+            ship.HitPoints = ship.MaxHitPoints.Value;
+            StartCoroutine(FullHullSoon());
+        }
+
+        private System.Collections.IEnumerator FullHullSoon()
+        {
+            // Closing a breach is a network call, which can land a moment later
+            yield return new WaitForSeconds(0.5f);
+            SpaceCraft ship = OurShip;
+            if (ship != null) ship.HitPoints = ship.MaxHitPoints.Value;
         }
 
         // ---- Weapons in the shelf

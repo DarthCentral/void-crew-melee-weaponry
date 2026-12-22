@@ -16,6 +16,8 @@ namespace VoidMelee.Voidclaw
         private float latchStart, nextTick, nextSlash, nextWarp, nextSingularity;
         private bool backhand, tearing;
 
+        private static float WarpReach => Plugin.WarpRange.Value * Marks.Range(Arsenal.Mark) * (Relics.Has(Relic.LeechHeart) ? 0.7f : 1f);
+
         internal override byte EquipAnimation => (byte)ClawMode.Equip;
         internal override bool Moving => latchedId != 0;
 
@@ -27,7 +29,12 @@ namespace VoidMelee.Voidclaw
             if (buttons.Right)
             {
                 if (latchedId != 0) Release(player, ClawMode.Release);
-                else if (aimed != null && Time.time >= nextWarp) Warp(player, aimed);
+                else if (Time.time >= nextWarp)
+                {
+                    // Something nearer than the enemy in your sights, like a rock, a wreck or your ship: warp onto that instead
+                    if (Arsenal.LookPoint(player, camera.transform, WarpReach, aimed, out Vector3 spot, out Vector3 normal)) Travel(player, spot, normal);
+                    else if (aimed != null) Warp(player, aimed);
+                }
             }
             if (latchedId == 0)
             {
@@ -86,6 +93,16 @@ namespace VoidMelee.Voidclaw
             Arsenal.Animate((byte)ClawMode.Warp);
             Relics.PayInBlood(player);
             ClawNet.ToHost(ClawOp.Latch, latchedId);
+            ClawNet.ToAll(ClawOp.WarpEffect, from, stand);
+        }
+
+        /// <summary>A warp onto an object: no latching on, and only a third of the cooldown.</summary>
+        private void Travel(LocalPlayer player, Vector3 spot, Vector3 normal)
+        {
+            Vector3 from = player.transform.position, stand = spot + normal * HoldDistance;
+            player.Locomotion.SetPositionAndRotation(stand, Quaternion.LookRotation(-normal), true, false, true);
+            nextWarp = Time.time + Plugin.WarpCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.PhaseAnchor) ? 0.5f : 1f) * Arsenal.TravelShare;
+            Arsenal.Animate((byte)ClawMode.Warp);
             ClawNet.ToAll(ClawOp.WarpEffect, from, stand);
         }
 

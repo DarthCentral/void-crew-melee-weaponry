@@ -102,6 +102,13 @@ namespace VoidMelee.Voidclaw
             Animate(Spikes(to, Mat.LifeGlow), 0.8f, Vector3.one, Vector3.one * big * 0.6f, Vector3.zero, new Vector3(0, 60, 30));
         }
 
+        /// <summary>A soft green ring that spreads out from the Lifeweaver.</summary>
+        internal static void Pulse(Vector3 at, float radius)
+        {
+            Animate(Rings(at, Quaternion.LookRotation(Vector3.up), Mat.LifeGlow), 1.1f, Vector3.one * 0.3f, Vector3.one * radius, new Vector3(1, 1, 0) * radius * 1.05f, new Vector3(0, 0, 40));
+            Animate(Rings(at, Random.rotation, Mat.LifeGlow), 0.9f, Vector3.one * 0.2f, Vector3.one * radius * 0.6f, Vector3.zero, new Vector3(0, 0, 90));
+        }
+
         /// <summary>A green dome that washes over the whole ship when its shields are refilled.</summary>
         internal static void Bulwark(Vector3 at, float radius)
         {

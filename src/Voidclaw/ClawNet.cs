@@ -21,7 +21,8 @@ namespace VoidMelee.Voidclaw
         WarpEffect, BlastEffect, SingularityEffect, StormEffect, ShockEffect, ShrapnelEffect,
         Animation, Wield, Consume, Returned, TakeAmmo, Shatter,
         Impaled, ChainEffect, ConeEffect,
-        MendStrike, Mend, ShieldBoost, Bulwark, MendCharge, MendEffect, BulwarkEffect
+        MendStrike, Mend, ShieldBoost, Bulwark, MendCharge, MendEffect, BulwarkEffect,
+        MendPulse, PulseEffect, PulseReport, FixDefect
     }
 
     /// <summary>Messages between players who have the mod, for every weapon.</summary>
@@ -71,9 +72,11 @@ namespace VoidMelee.Voidclaw
                     case ClawOp.ShockEffect: Effects.Shock((Vector3)a[1], (Vector3)a[2], (float)a[3]); break;
                     case ClawOp.ShrapnelEffect: Effects.Shrapnel((Vector3)a[1], (Vector3)a[2], (float)a[3], (float)a[4]); break;
                     case ClawOp.ConeEffect: Effects.Cone((Vector3)a[1], (Vector3)a[2], (float)a[3], (float)a[4]); break;
-                    case ClawOp.MendCharge:
-                        if ((int)a[1] == PhotonNetwork.LocalPlayer.ActorNumber && Arsenal.Instance != null) Arsenal.Instance.Mender.AddCharge((float)a[2]);
+                    case ClawOp.PulseReport:
+                        if ((int)a[1] == PhotonNetwork.LocalPlayer.ActorNumber && Arsenal.Instance != null) Arsenal.Instance.Mender.Report((int)a[2], (int)a[3]);
                         break;
+                    case ClawOp.FixDefect: LifeweaverController.FixDefectAt((Vector3)a[1]); break;
+                    case ClawOp.PulseEffect: Effects.Pulse((Vector3)a[1], (float)a[2]); break;
                     case ClawOp.MendEffect: Effects.Mend((Vector3)a[1], (Vector3)a[2], (float)a[3]); break;
                     case ClawOp.BulwarkEffect: Effects.Bulwark((Vector3)a[1], (float)a[2]); break;
                     case ClawOp.Animation: CrewWeapons.Play(sender.ActorNumber, (byte)a[1]); break;
