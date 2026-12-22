@@ -25,7 +25,7 @@ The numbers further down are for a Mk 1, except for what only a Mk 3 can do. Eve
 | Siege Hammer time between punches | 1.8 s | 1.6 s | 1.4 s |
 | Siege Hammer punch damage | 250 | 400 | 600 |
 | Siege Hammer shells | 12 | 14 | 16 |
-| Lifeweaver strike damage | 90 | 140 | 210 |
+| Lifeweaver repair pulse | 15% of a fault | 19% | 23% |
 | Lifeweaver mend | 6% of the hull | 9% | 12% |
 | Lifeweaver shield recharge near the ship | 2% a second | 2.5% | 3% |
 
@@ -58,15 +58,15 @@ Half energy, half kinetic.
 | Use any ammo crate (heavy caliber, Mk 1 to 3, missiles...), or R while carrying one | Reload. While the hammer is not full, this loads it instead of picking the crate up |
 
 ### Lifeweaver
-A support weapon that heals your ship, and the only one that also works inside the ship. It works alongside the welder: it only mends the hull damage that welding breaches cannot give back, and breaches still need fixing by hand.
+A support weapon that repairs your ship and never attacks. It is the only one that also works inside the ship. It works alongside the welder: its pulse only fixes minor breaches (major ones still need a plate and the welder), and its mend only restores the hull damage that welding breaches cannot give back.
 
 | Control | Action |
 |---|---|
-| Automatic | It charges by itself while equipped: full in 90 seconds at Mk I, about 77 at Mk II and 63 at Mk III. |
-| Left click | Strike. Weaker than the other weapons, but the damage it does charges it faster: 1,200 damage is a full charge. |
+| Left click (hold to repeat) | A repair pulse every 2.5 seconds. It slowly fixes defects and minor hull breaches within 35 m: about 7 pulses each at Mk I, 6 at Mk II and 5 at Mk III. |
+| Automatic | It charges by itself while equipped: full in 30 seconds at Mk I, about 26 at Mk II and 21 at Mk III. |
 | Right click, fully charged | Look at your ship, up to 1.5 km away, and pour a stream of light into it. It mends 6% of the hull over 4 seconds (15 second cooldown). |
 | Automatic | While you are out in space within 500 m of your ship, its shields recharge 2% faster every second. |
-| F or middle click (Mk 3) | Bulwark: refills every shield of your ship at once (90 second cooldown). |
+| F or middle click (Mk 3) | Bulwark: refills every shield of your ship and fixes all hull damage, closing every breach, at once (90 second cooldown). |
 
 ## Suit upgrades
 Hold one and press **1** to install it. Up to three of each, for the rest of the run.
