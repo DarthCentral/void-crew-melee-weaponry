@@ -15,13 +15,13 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.5.3"; // Keep in step with package/manifest.json
+        public const string Version = "0.6.0"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[4, 3];
         internal static ConfigEntry<int> ImplantCost;
-        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, StrikeDamage, MendHeal;
-        internal static ConfigEntry<float> PassiveCharge, MendCharge, MendSeconds, MendRange, MendCooldown, ShieldBoost, ShieldBoostRange, BulwarkCooldown;
+        internal static ConfigEntry<float>[] TearDamage, BlastDamage, SlashDamage, PunchDamage, MendHeal;
+        internal static ConfigEntry<float> PassiveCharge, PulseInterval, PulseRadius, PulseRepair, MendSeconds, MendRange, MendCooldown, ShieldBoost, ShieldBoostRange, BulwarkCooldown;
         internal static ConfigEntry<float> WarpRange, WarpCooldown, WarpAngle, BlastRadius, KillHealth, KillOxygen;
         internal static ConfigEntry<float> SingularityCooldown, SingularitySeconds, SingularityRadius, SingularityReach, SingularityDamage, SingularityShipDamage, SingularityCrewDamage;
         internal static ConfigEntry<float> SurgeRange, SurgeAngle, SurgeCharge, ImpaleSeconds, ImpaleCooldown, ImpaleBonus, DischargeInterval, DischargeShare, StormDamage, StormRange, StormCooldown;
@@ -107,10 +107,11 @@ namespace VoidMelee
             ShatterSeconds = Config.Bind(hammer, "ShatterSeconds", 20f, "How long a shattered ship cannot move and takes extra damage.");
             ShatterBonus = Config.Bind(hammer, "ShatterDamageMultiplier", 1.5f, "Damage that a shattered ship takes from everything.");
 
-            StrikeDamage = PerMark(weaver, "StrikeDamage", "Energy. Weaker than the other weapons. The damage that it does charges it.", 90f, 140f, 210f);
             MendHeal = PerMark(weaver, "MendHull", "Share of your ship's hull that one mend restores, from 0 to 1. Only damage that welding breaches cannot fix is mended.", 0.06f, 0.09f, 0.12f);
-            MendCharge = Config.Bind(weaver, "DamageToCharge", 1200f, "Damage that your strikes must do to fully charge it.");
-            PassiveCharge = Config.Bind(weaver, "PassiveChargeSeconds", 90f, "How long it takes to charge fully by itself while equipped, inside the ship too. Higher marks charge faster, like cooldowns.");
+            PassiveCharge = Config.Bind(weaver, "PassiveChargeSeconds", 30f, "How long it takes to charge fully by itself while equipped, inside the ship too. Higher marks charge faster, like cooldowns.");
+            PulseInterval = Config.Bind(weaver, "PulseInterval", 2.5f, "Seconds between repair pulses while you hold left click. Higher marks pulse faster.");
+            PulseRadius = Config.Bind(weaver, "PulseRadius", 35f, "How far a repair pulse reaches around you, in metres.");
+            PulseRepair = Config.Bind(weaver, "PulseRepair", 0.15f, "Share of a defect or minor hull breach that one pulse fixes, from 0 to 1. A Mk 2 fixes a quarter more, a Mk 3 half more.");
             MendSeconds = Config.Bind(weaver, "MendSeconds", 4f, "How long the mend takes to pour into the hull.");
             MendRange = Config.Bind(weaver, "MendRange", 1500f, "How far from your ship you can mend it, in metres.");
             MendCooldown = Config.Bind(weaver, "MendCooldown", 15f, "Seconds between mends, besides the charge.");
@@ -168,6 +169,11 @@ namespace VoidMelee
                 if (StormRange.Value == 3000f) StormRange.Value = 4000f;
                 if (StormCooldown.Value == 120f) StormCooldown.Value = 40f;
                 defaults.Value = 7;
+            }
+            if (defaults.Value < 8)
+            {
+                if (PassiveCharge.Value == 90f) PassiveCharge.Value = 30f;
+                defaults.Value = 8;
             }
 
             foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),

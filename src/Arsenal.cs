@@ -78,6 +78,31 @@ namespace VoidMelee
             weapons = new Weapon[] { new ClawController(), new SwordController(), Hammer, Mender };
         }
 
+        /// <summary>How much of the normal cooldown a warp or surge onto an object costs, rather than onto an enemy.</summary>
+        internal const float TravelShare = 1f / 3f;
+
+        /// <summary>
+        /// The surface in the middle of your view, when it is nearer than the enemy in your sights (or there is none):
+        /// a rock, a wreck, your own ship. False when the enemy comes first, or nothing is in reach.
+        /// </summary>
+        internal static bool LookPoint(LocalPlayer player, Transform eye, float reach, CG.Space.OrbitObject enemy, out Vector3 point, out Vector3 normal)
+        {
+            point = normal = Vector3.zero;
+            float enemyAt = enemy != null ? Vector3.Distance(eye.position, Targets.Surface(enemy, eye.position, out _)) : float.MaxValue;
+            RaycastHit[] hits = Physics.RaycastAll(eye.position, eye.forward, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.distance < 1.5f || hit.collider == null || (player != null && hit.collider.transform.IsChildOf(player.transform))) continue;
+                if (enemy != null && hit.collider.GetComponentInParent<CG.Space.OrbitObject>() == enemy) return false;
+                if (hit.distance + 2f >= enemyAt) return false;
+                point = hit.point;
+                normal = hit.normal.sqrMagnitude > 0.01f ? hit.normal : -eye.forward;
+                return true;
+            }
+            return false;
+        }
+
         internal static bool InSpace(CG.Game.Player.Player person) => person != null && !person.IsDead && person.Locomotion != null && person.Locomotion.ZonedSpacePlatform == null;
 
         private const float Settle = 0.3f;

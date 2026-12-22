@@ -13,7 +13,7 @@ namespace VoidMelee
         private const float PunchHit = 0.31f, SmashHit = 0.12f, Tap = 0.25f, SlamHit = 2.46f, LungeSpeed = 600f, ShellsPerCrate = 32f;
 
         internal int Shells;
-        private float nextPunch, busyUntil, punchAt, slamAt, lungeLeft;
+        private float nextPunch, busyUntil, punchAt, slamAt, lungeLeft, nextLunge;
         private Vector3 lungeDirection, lungePosition;
         private int discharging, punchShells;
         private bool charging, windUp;
@@ -38,6 +38,8 @@ namespace VoidMelee
                 slamAt = 0f;
                 ClawNet.ToHost(ClawOp.Discharge, Arsenal.Mark, discharging, eye.position, eye.forward);
             }
+            // The lunge cuts through anything else the hammer is doing: a punch, a charge, a reload or a discharge
+            if (buttons.Right && lungeLeft <= 0f && Time.time >= nextLunge) { TryLunge(player, eye); return; }
             if (charging) { Charge(player, buttons); return; }
             if (Time.time < busyUntil || lungeLeft > 0f) return;
 
@@ -50,14 +52,6 @@ namespace VoidMelee
                 slamAt = Time.time + SlamHit / Speed;
                 Begin(player, HammerMode.Discharge);
             }
-            else if (buttons.Right)
-            {
-                bool free = Relics.Has(Relic.BreachingCharge);
-                if (Shells == 0 && !free) { Arsenal.Notice("No shells. Reload at an ammo crate."); return; }
-                if (!free) Shells--;
-                Begin(player, HammerMode.Launch);
-                Lunge(player, eye.forward);
-            }
             else if (buttons.LeftHeld && Time.time >= nextPunch)
             {
                 // With shells left, the punch waits until you let go: a tap is a normal one, holding on charges it
@@ -66,6 +60,17 @@ namespace VoidMelee
                 windUp = false;
                 chargeStart = Time.time;
             }
+        }
+
+        private void TryLunge(LocalPlayer player, Transform eye)
+        {
+            bool free = Relics.Has(Relic.BreachingCharge);
+            if (Shells == 0 && !free) { Arsenal.Notice("No shells. Reload at an ammo crate."); return; }
+            charging = windUp = false; // A charge that was building keeps its shells
+            if (!free) Shells--;
+            nextLunge = Time.time + SiegeHammerPose.Duration(HammerMode.Launch) / Speed;
+            Begin(player, HammerMode.Launch);
+            Lunge(player, eye.forward);
         }
 
         private void Punch(LocalPlayer player)

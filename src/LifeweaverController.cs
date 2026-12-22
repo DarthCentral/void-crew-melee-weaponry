@@ -8,22 +8,20 @@ using VoidMelee.Voidclaw;
 namespace VoidMelee
 {
     /// <summary>
-    /// Your own Lifeweaver. Hitting enemies charges it. A full charge mends the hull of your ship, but only the damage that
-    /// welding breaches cannot fix. It also charges by itself, and works inside the ship. Near your ship, its shields recharge faster. A Mk 3 can refill every shield at once.
+    /// Your own Lifeweaver. It never attacks. Left click sends out a pulse that slowly fixes defects and minor hull breaches
+    /// around you. It charges by itself; a full charge mends the hull damage that welding breaches cannot fix. Near your
+    /// ship, its shields recharge faster. A Mk 3 can refill every shield and fix all hull damage at once. Works inside the ship.
     /// </summary>
     internal class LifeweaverController : Weapon
     {
-        private const float StrikeLength = 0.55f, MendHit = 0.35f, BulwarkHit = 0.75f;
+        private const float MendHit = 0.35f, BulwarkHit = 0.75f, PulseHit = 0.18f;
 
-        private float charge, nextStrike, nextMend, nextBulwark, busyUntil, mendAt, bulwarkAt, nextBoost;
-        private bool backhand;
+        private float charge, nextPulse, nextMend, nextBulwark, busyUntil, mendAt, bulwarkAt, pulseAt, nextBoost;
         private static float Speed => Marks.Speed(Arsenal.Mark);
         private static float MendReach => Plugin.MendRange.Value * Marks.Range(Arsenal.Mark);
+        internal static float PulseRadius(int mark) => Plugin.PulseRadius.Value * Marks.Range(mark);
 
         internal override byte EquipAnimation => (byte)LifeMode.Equip;
-
-        /// <summary>The host tells you how much damage your strikes did.</summary>
-        internal void AddCharge(float damage) => Gain(damage / Mathf.Max(1f, Plugin.MendCharge.Value));
 
         private void Gain(float amount)
         {
@@ -37,6 +35,13 @@ namespace VoidMelee
         internal override void Tick(LocalPlayer player, Camera camera, Buttons buttons)
         {
             Transform eye = camera.transform;
+            if (pulseAt > 0f && Time.time >= pulseAt)
+            {
+                pulseAt = 0f;
+                Vector3 at = player.transform.position;
+                ClawNet.ToHost(ClawOp.MendPulse, Arsenal.Mark, at);
+                ClawNet.ToAll(ClawOp.PulseEffect, eye.position + eye.forward * 0.7f - eye.up * 0.2f, PulseRadius(Arsenal.Mark));
+            }
             if (mendAt > 0f && Time.time >= mendAt)
             {
                 mendAt = 0f;
@@ -73,7 +78,7 @@ namespace VoidMelee
             else if (buttons.Right)
             {
                 SpaceCraft ship = Ship;
-                if (charge < 1f) Arsenal.Notice($"Not charged yet ({charge:0%}). It charges by itself, faster when you hit enemies");
+                if (charge < 1f) Arsenal.Notice($"Not charged yet ({charge:0%}). It charges by itself");
                 else if (Time.time < nextMend) Arsenal.Notice($"Mend is ready in {nextMend - Time.time:0} s");
                 else if (ship == null || !LookingAt(eye, ship)) Arsenal.Notice("Look at your ship to mend it");
                 else
@@ -84,14 +89,39 @@ namespace VoidMelee
                     Begin(player, LifeMode.Mend);
                 }
             }
-            else if (buttons.LeftHeld && Time.time >= nextStrike)
+            else if (buttons.LeftHeld && Time.time >= nextPulse)
             {
-                nextStrike = Time.time + StrikeLength / Speed;
-                backhand = !backhand;
-                Arsenal.Animate((byte)(backhand ? LifeMode.Strike : LifeMode.StrikeBack));
+                // Hold it down to keep pulsing
+                nextPulse = Time.time + Plugin.PulseInterval.Value / Speed;
+                pulseAt = Time.time + PulseHit / Speed;
+                Arsenal.Animate((byte)LifeMode.Pulse);
                 Relics.PayInBlood(player);
-                ClawNet.ToHost(ClawOp.MendStrike, Arsenal.Mark, eye.position, eye.forward);
             }
+        }
+
+        /// <summary>The host tells you what your pulse reached.</summary>
+        internal void Report(int near, int done)
+        {
+            if (Arsenal.Kind != Kind.Lifeweaver) return;
+            if (done > 0) Arsenal.Notice(done == 1 ? "Repaired one" : $"Repaired {done}");
+            else if (near > 0) Arsenal.Notice(near == 1 ? "Repairing 1 thing nearby. Keep pulsing" : $"Repairing {near} things nearby. Keep pulsing");
+            else Arsenal.Notice("Nothing to repair nearby. The pulse fixes defects and minor hull breaches");
+        }
+
+        /// <summary>Every game fixes the same defect: the one nearest to where the host found it.</summary>
+        internal static void FixDefectAt(Vector3 at)
+        {
+            SpaceCraft ship = Ship;
+            if (ship == null) return;
+            Gameplay.Defects.Defect best = null;
+            float closest = 2f;
+            foreach (Gameplay.Defects.Defect d in ship.GetComponentsInChildren<Gameplay.Defects.Defect>(true))
+            {
+                if (d == null || !d.IsActive) continue;
+                float distance = Vector3.Distance(d.transform.position, at);
+                if (distance < closest) { closest = distance; best = d; }
+            }
+            if (best != null) best.SetDefectStage(-1);
         }
 
         /// <summary>Your ship is close enough and near the middle of your view.</summary>
@@ -128,7 +158,7 @@ namespace VoidMelee
             Relics.PayInBlood(player);
         }
 
-        internal override void Cancel(LocalPlayer player) { mendAt = bulwarkAt = busyUntil = 0f; }
+        internal override void Cancel(LocalPlayer player) { mendAt = bulwarkAt = pulseAt = busyUntil = 0f; }
 
         internal override void Draw(Camera camera, GUIStyle style, float s)
         {
@@ -141,6 +171,7 @@ namespace VoidMelee
         }
 
         internal override string Status() =>
-            $"Lifeweaver Mk {Arsenal.Mark}     Charge: {charge:0%}     Mend: {Wait(nextMend)}" + (Arsenal.Mark == 3 ? $"     Bulwark: {Wait(nextBulwark)}" : "");
+            $"Lifeweaver Mk {Arsenal.Mark}     Charge: {charge:0%}     Mend: {Wait(nextMend)}" + (Arsenal.Mark == 3 ? $"     Bulwark: {Wait(nextBulwark)}" : "")
+            + "\nLeft click: repair pulse";
     }
 }

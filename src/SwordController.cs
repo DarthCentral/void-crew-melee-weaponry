@@ -13,6 +13,8 @@ namespace VoidMelee
 
         private float nextSlash, nextImpale, nextStorm, busyUntil, impaleAt, stormAt, chargeUntil, nextSpark, surgeAt, letGoAt;
         private OrbitObject aimed, surgeTarget;
+        private Vector3 spot, spotNormal;
+        private bool toSpot; // Surging onto an object, not an enemy
         private bool backhand, surging;
         private static float Speed => Marks.Speed(Arsenal.Mark);
         private static float SurgeReach => Plugin.SurgeRange.Value * Marks.Range(Arsenal.Mark);
@@ -34,7 +36,7 @@ namespace VoidMelee
                 chargeUntil = 0f;
                 Begin(player, SwordMode.Impale);
                 surgeAt = Time.time + SurgeHit / Speed;
-                impaleAt = Time.time + ImpaleHit / Speed;
+                if (!toSpot) impaleAt = Time.time + ImpaleHit / Speed;
             }
             if (surgeAt > 0f && Time.time >= surgeAt)
             {
@@ -62,9 +64,21 @@ namespace VoidMelee
             }
             else if (buttons.Right && Time.time >= nextImpale)
             {
-                nextImpale = Time.time + Plugin.ImpaleCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.StormConduit) ? 1.5f : 1f);
+                float cooldown = Plugin.ImpaleCooldown.Value * Marks.Cooldown(Arsenal.Mark) * (Relics.Has(Relic.StormConduit) ? 1.5f : 1f);
+                nextImpale = Time.time + cooldown;
                 bool close = aimed != null && Vector3.Distance(eye.position, Targets.Surface(aimed, eye.position, out _)) <= ImpaleReach;
-                if (aimed != null && !close)
+                toSpot = !close && Arsenal.LookPoint(player, eye, SurgeReach, aimed, out spot, out spotNormal) && Vector3.Distance(eye.position, spot) > ImpaleReach;
+                if (toSpot)
+                {
+                    // Something nearer than any enemy in your sights: surge onto it, without an impale
+                    nextImpale = Time.time + cooldown * Arsenal.TravelShare;
+                    surgeTarget = null;
+                    chargeUntil = Time.time + Plugin.SurgeCharge.Value / Speed;
+                    busyUntil = chargeUntil + ThunderbringerPose.Duration(SwordMode.Impale) / Speed;
+                    nextSpark = 0f;
+                    Arsenal.Animate((byte)SwordMode.Fidget);
+                }
+                else if (aimed != null && !close)
                 {
                     // Far away: charge up first, then surge there as lightning and impale
                     surgeTarget = aimed;
@@ -105,11 +119,23 @@ namespace VoidMelee
         {
             OrbitObject target = surgeTarget;
             surgeTarget = null;
-            if (!Targets.Alive(target)) return; // Gone: the impale lands where you are
-            Vector3 from = player.transform.position, centre = target.CentralPosition;
-            Vector3 surface = Targets.Surface(target, from, out Vector3 normal);
-            Vector3 stand = surface + normal * StandOff, look = centre - stand;
-            if (look.sqrMagnitude < 0.01f) look = -normal;
+            Vector3 from = player.transform.position, stand, look;
+            if (toSpot)
+            {
+                toSpot = false;
+                stand = spot + spotNormal * StandOff;
+                look = -spotNormal;
+            }
+            else
+            {
+                if (!Targets.Alive(target)) return; // Gone: the impale lands where you are
+                Vector3 centre = target.CentralPosition;
+                Vector3 surface = Targets.Surface(target, from, out Vector3 normal);
+                stand = surface + normal * StandOff;
+                look = centre - stand;
+                if (look.sqrMagnitude < 0.01f) look = -normal;
+            }
+            if (look.sqrMagnitude < 0.01f) look = player.transform.forward;
             Body.Hold(player); // Still for the stab, then free again
             surging = true;
             letGoAt = Time.time + (ImpaleHit - SurgeHit) / Speed + 0.35f;
@@ -140,6 +166,7 @@ namespace VoidMelee
         {
             impaleAt = stormAt = busyUntil = chargeUntil = surgeAt = 0f;
             surgeTarget = aimed = null;
+            toSpot = false;
             if (surging) { surging = false; Body.LetGo(player); }
         }
 
