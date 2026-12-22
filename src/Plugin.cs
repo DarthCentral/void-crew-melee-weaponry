@@ -15,7 +15,7 @@ namespace VoidMelee
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "pierregloiselle.VoidMelee";
-        public const string Version = "0.6.0"; // Keep in step with package/manifest.json
+        public const string Version = "0.6.1"; // Keep in step with package/manifest.json
 
         internal static ManualLogSource Log;
         internal static readonly ConfigEntry<int>[,] Cost = new ConfigEntry<int>[4, 3];
@@ -51,7 +51,7 @@ namespace VoidMelee
                 for (int i = 0; i < 3; i++)
                     Cost[k, i] = Config.Bind("Fabricator", $"{prefix[k]}CostMk{i + 1}", cost[i], "Scrap (alloys) needed. Everyone in the lobby should use the same value.");
             StartUnlocked = Config.Bind("Fabricator", "WeaponsUnlockedAtStart", true, "Every weapon can be built from the start of a run. The host decides. When off, you have to find one first.");
-            StartWithMk3 = Config.Bind("Fabricator", "Mk3WeaponsInShelf", true, "The host puts one Voidclaw, Thunderbringer, Siege Hammer and Lifeweaver, all Mk III, in the ship's storage shelf when the ship is loaded. Not when the ship already has them.");
+            StartWithMk3 = Config.Bind("Fabricator", "Mk3WeaponsInShelf", false, "For testing. The host puts one Voidclaw, Thunderbringer, Siege Hammer and Lifeweaver, all Mk III, in the ship's storage shelf when the ship is loaded. Not when the ship already has them.");
             DropChance = Config.Bind("Loot", "EnemyDropChance", 0.04f, "Chance, from 0 to 1, that an enemy that can drop loot also drops one of these weapons. The host decides.");
             ImplantCost = Config.Bind("Fabricator", "ImplantCost", 20, "Scrap (alloys) needed for a suit upgrade.");
 
@@ -175,8 +175,13 @@ namespace VoidMelee
                 if (PassiveCharge.Value == 90f) PassiveCharge.Value = 30f;
                 defaults.Value = 8;
             }
+            if (defaults.Value < 9)
+            {
+                StartWithMk3.Value = false;
+                defaults.Value = 9;
+            }
 
-            foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage),
+            foreach (Type patch in new[] { typeof(Patches.ThrowStart), typeof(Patches.ThrowEnd), typeof(Patches.Interact), typeof(Patches.EvaDistance), typeof(Patches.WeakenedDamage), typeof(RelicLoot.InTables), typeof(RelicLoot.AsReward),
                 typeof(Patches.FindItem), typeof(Patches.TryFindItem), typeof(Patches.SpawnItem), typeof(Patches.Tooltip), typeof(Patches.EnemyDrop), typeof(Patches.UsedUpItem) })
             {
                 // One at a time, so that one broken by a game update does not stop the others.

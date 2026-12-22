@@ -64,6 +64,10 @@ namespace VoidMelee
 
         internal static GUIDUnion Guid(Implant implant) => implants[(int)implant].Guid;
 
+        internal static int RelicCount => relics.Length;
+        internal static GUIDUnion RelicGuid(int index) => relics[index].Guid;
+        internal static bool IsOurRelic(GUIDUnion guid) => Array.Exists(relics, e => e.Guid.Equals(guid));
+
         internal static bool IsWeapon(CarryableObject item, out Kind kind, out int mark)
         {
             kind = Kind.None;
@@ -102,6 +106,7 @@ namespace VoidMelee
                     asset = entry.Make(entry.Id);
                     RuntimeAssetsAPI.LoadAsset(asset, entry.Guid);
                     entry.Added = true;
+                    if (Array.IndexOf(relics, entry) >= 0) RelicLoot.Mark(entry.Guid);
                     Plugin.Log.LogInfo($"Added {asset.Name}.");
                 }
                 catch (Exception e)
@@ -272,7 +277,7 @@ namespace VoidMelee
             carry.IsRelic = true;
             // The game's own writer makes the text, so it is always in the form that the game reads.
             carry.StatModsDescription = StatModJsonUtils.ToJson(Relics.ShipCost(relic), true);
-            Loot(root, 0, SectorDifficulty.All, LootRarities.Epic, ItemDropCategory.Relics);
+            Loot(root, 0, SectorDifficulty.All, LootRarities.Epic); // Nowhere by itself: RelicLoot puts it wherever the game has relics
             return asset;
         }
 
