@@ -87,12 +87,12 @@ namespace VoidMelee.Model
         }
     }
 
-    public enum LifeMode { Idle, Equip, Strike, StrikeBack, Mend, Bulwark, Fidget }
+    public enum LifeMode { Idle, Equip, Strike, StrikeBack, Mend, Bulwark, Fidget, Pulse }
 
     public static class LifeweaverPose
     {
         public static float Duration(LifeMode m) =>
-            m == LifeMode.Idle ? 0 : m == LifeMode.Equip ? 0.8f : m == LifeMode.Mend ? 1.3f : m == LifeMode.Bulwark ? 1.6f : m == LifeMode.Fidget ? 2.0f : 0.55f;
+            m == LifeMode.Idle ? 0 : m == LifeMode.Equip ? 0.8f : m == LifeMode.Mend ? 1.3f : m == LifeMode.Bulwark ? 1.6f : m == LifeMode.Fidget ? 2.0f : m == LifeMode.Pulse ? 0.6f : 0.55f;
 
         public static WeaponFrame Evaluate(LifeMode mode, float t, float life)
         {
@@ -156,6 +156,17 @@ namespace VoidMelee.Model
                     heart += 0.4f * raise * (1 - slam) + 1.0f * Hold(0.7f, 0.78f, 0.9f, 1.2f);
                     spin += 1500f * Ease((t - 0.1f) / 1.0f);
                     f.Glow += (1.4f * raise + 2.6f * slam) * (1 - back);
+                    break;
+                }
+                case LifeMode.Pulse:
+                {
+                    // Push the heart forwards and let a ring of light out
+                    float push = Ease(t / 0.15f), back = Ease((t - 0.25f) / 0.35f);
+                    f.Move += new V3(-0.04f, 0.05f, 0.12f) * push * (1 - back);
+                    f.Turn += new V3(-18, 4, 0) * push * (1 - back);
+                    open += 35f * push * (1 - back);
+                    heart += 0.5f * push * (1 - back);
+                    f.Glow += 2.0f * push * (1 - back);
                     break;
                 }
                 case LifeMode.Fidget:
