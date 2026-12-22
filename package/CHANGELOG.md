@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Siege Hammer: the lunge works in the middle of anything else: a punch, a charge (its shells are kept), a reload or a discharge
+- Voidclaw warp and Thunderbringer surge: go to whatever you look at, like a rock, a wreck or your ship, when it is nearer than the enemy in your sights. That costs a third of the cooldown, and there is no latch or impale
+- Lifeweaver: no longer attacks. Left click sends a pulse that slowly fixes defects and minor hull breaches within 35 m
+- Lifeweaver: charges by itself in 30 seconds instead of 90
+- Lifeweaver: Bulwark also fixes all hull damage and closes every breach
+
 ## 0.5.3
 - Siege Hammer: reloads from every ammo crate: heavy caliber, the Mk 1, 2 and 3 crates, the other calibers and missiles
 
